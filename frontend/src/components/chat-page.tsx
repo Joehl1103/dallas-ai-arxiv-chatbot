@@ -18,7 +18,6 @@ function ChatHeader() {
   return (
     <header
       className="flex h-14 shrink-0 items-center border-b border-border px-[18px]"
-      style={{ minHeight: "56px" }}
     >
       <div className="min-w-0">
         {/* Title: 14px/600, truncates */}
@@ -46,7 +45,7 @@ function ChatHeader() {
  */
 function EmptyState() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center" style={{ paddingTop: "4vh" }}>
+    <div className="flex flex-1 flex-col items-center justify-center">
       {/* 48px accent square with ✦ glyph */}
       <div
         className="mb-4 flex items-center justify-center rounded-[14px] bg-accent border border-border"
@@ -91,7 +90,7 @@ function AssistantAvatar() {
   return (
     <div
       className="flex shrink-0 items-center justify-center bg-accent border border-border rounded-lg"
-      style={{ width: "30px", height: "30px", borderRadius: "8px" }}
+      style={{ width: "30px", height: "30px" }}
       aria-hidden="true"
     >
       <span style={{ fontSize: "14px" }}>✦</span>
@@ -134,7 +133,7 @@ function AssistantBubble({
         {/* Error state: inline message + Retry button */}
         {isError && (
           <div className="mt-2">
-            <span className="text-sm" style={{ color: "var(--destructive)" }}>
+            <span className="text-sm text-destructive">
               Something went wrong.{" "}
             </span>
             <Button variant="ghost" size="sm" onClick={onRetry}>
