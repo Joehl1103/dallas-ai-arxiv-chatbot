@@ -3,7 +3,7 @@
 // The main chat page: header + scrollable message list + composer + footer.
 // Consumes the useChat hook for all state; no sidebar or extra controls (Future State).
 
-import { useState, useRef } from "react"
+import { useState } from "react"
 import { useChat } from "@/hooks/use-chat"
 import { Button } from "@/components/ui/button"
 import type { ChatMessage } from "@/lib/types"
@@ -169,7 +169,6 @@ function Composer({
   isSending: boolean
 }) {
   const [draft, setDraft] = useState("")
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   // Submit the draft if it has non-whitespace content.
   function submit() {
@@ -198,7 +197,6 @@ function Composer({
     >
       {/* Textarea row: transparent background, no visible border */}
       <textarea
-        ref={textareaRef}
         role="textbox"
         aria-multiline="true"
         value={draft}
