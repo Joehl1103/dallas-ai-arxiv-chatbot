@@ -66,6 +66,38 @@ describe("useChat", () => {
     })
   })
 
+  it("preserves partial text when the stream errors mid-read", async () => {
+    // Build a Response whose body delivers one good chunk on the first read,
+    // then errors on the next read. Using `pull` ensures the good chunk is
+    // actually returned before the error fires — if both happen in `start`,
+    // the runtime drops the enqueued chunk and rejects immediately.
+    const encoder = new TextEncoder()
+    let pulled = false
+    const erroringStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (!pulled) {
+          pulled = true
+          controller.enqueue(encoder.encode("Partial"))
+        } else {
+          controller.error(new Error("boom"))
+        }
+      },
+    })
+    vi.mocked(api.askApi).mockResolvedValue(
+      new Response(erroringStream, { status: 200 })
+    )
+    const { result } = renderHook(() => useChat())
+
+    await act(async () => {
+      await result.current.sendMessage("hi")
+    })
+
+    await waitFor(() => {
+      expect(result.current.messages[1].status).toBe("error")
+      expect(result.current.messages[1].content).toBe("Partial")
+    })
+  })
+
   it("retryLast re-sends the last user query and replaces the failed reply", async () => {
     vi.mocked(api.askApi).mockRejectedValueOnce(new Error("Failed to fetch"))
     const { result } = renderHook(() => useChat())

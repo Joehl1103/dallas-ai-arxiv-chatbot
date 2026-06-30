@@ -32,6 +32,13 @@ async function readStream(
       onToken(text)
     }
   }
+  // Flush any bytes the decoder buffered across chunk boundaries.
+  // A multi-byte UTF-8 character split over two chunks would be lost
+  // without this final decode() call (called with no arguments = flush mode).
+  const trailing = decoder.decode()
+  if (trailing) {
+    onToken(trailing)
+  }
 }
 
 export function useChat() {
