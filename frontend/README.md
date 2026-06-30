@@ -1,32 +1,71 @@
-# React + TypeScript + Vite
+# arxiv.chat — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The UI-only chat interface for `arxiv.chat`. Renders the chat column (header, message thread, composer, error/empty states). Built with Vite + React + TypeScript + Tailwind v4 + shadcn v4.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Runtime:** React 19 + TypeScript
+- **Build tool:** Vite 8
+- **Styles:** Tailwind CSS v4 + shadcn v4 chat components
+- **Font:** Geist variable
+- **Tests:** Vitest + Testing Library (12 tests)
+- **Prerequisites:** Node 20+
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+# Install dependencies
+npm install
 
-## Expanding the Oxlint configuration
+# Start the dev server (http://localhost:5173)
+npm run dev
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+# Run tests (12/12 should pass)
+npm test
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+# Production build
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Other scripts: `npm run lint` (oxlint), `npm run preview` (preview the build locally).
+
+## Environment Variable
+
+Copy `.env.example` to `.env.local` and set the backend URL:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Default | Description |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:8000` | Base URL of the backend that serves `POST /ask` |
+
+**Note:** The backend `POST /ask` endpoint does not exist yet. Sending a message will fail into an error/Retry state by design — this is expected, not a bug. To wire up a real backend, set `VITE_API_URL` to point at it.
+
+## Architecture
+
+```
+ChatPage (UI shell)
+  └── useChat hook (message state + streaming send loop)
+        └── askApi (single network seam)
+              └── fetch → ${VITE_API_URL}/ask
+```
+
+- `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `Role`)
+- `src/lib/api.ts` — `askApi`: posts to `/ask`, throws on non-OK responses
+- `src/hooks/useChat.ts` — manages message list, streaming accumulation, error + partial state, retry
+- `src/pages/ChatPage.tsx` — renders the full chat UI using shadcn components
+
+## Scope / Future State
+
+This build covers the chat column only. The following are intentionally deferred:
+
+- Left sidebar (session history, Documents, Preferences, user profile)
+- Relations tab (paper-relationship graph)
+- Streaming status line and SOURCES citation cards
+- Attachment and Voice composer buttons
+- Model selector chip
+- Dark/light theme toggle
+
+See `docs/superpowers/plans/2026-06-30-arxiv-chatbot-ui.md` (Future State section) and `docs/reference/design/` for the full design reference.
