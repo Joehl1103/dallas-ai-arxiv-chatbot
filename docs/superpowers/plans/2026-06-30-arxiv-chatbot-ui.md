@@ -6,7 +6,9 @@
 
 **Architecture:** Pure client SPA. A `ChatPage` shell renders shadcn chat primitives; a `useChat` hook owns message state and the send loop; an `askApi` function is the single network seam that POSTs to `${VITE_API_URL}/ask`. The endpoint does not exist yet, so sends fail into an error/retry state. Contract types live in `types.ts`.
 
-**Tech Stack:** Vite, React 18, TypeScript, Tailwind CSS, shadcn/ui (chat components: `message-scroller`, `message`, `bubble`), Vitest + Testing Library.
+**Tech Stack:** Vite, React, TypeScript, Tailwind CSS **v4**, shadcn/ui v4 (chat components: `message-scroller`, `message`, `bubble`), Vitest + Testing Library.
+
+> **Decision (post–Task 1):** The environment's shadcn CLI is v4 and targets Tailwind **v4**. The plan originally pinned Tailwind v3; this was changed to **v4** so shadcn's chat components install unmodified (no per-component CSS patching). All Tailwind references below mean v4 (CSS-first config via `@import "tailwindcss"` + `@theme`, the `@tailwindcss/vite` plugin — not a `tailwind.config.js` content array or `postcss` pipeline).
 
 ## Global Constraints
 
@@ -15,6 +17,7 @@
 - No server runtime. No mock backend. Sends hit the real `${VITE_API_URL}/ask` and fail until the backend exists.
 - Backend base URL read from `import.meta.env.VITE_API_URL`, defaulting to `http://localhost:8000` when unset.
 - Dark theme base color `#09090b`, matching the `arxiv.chat` design.
+- Tailwind **v4** (CSS-first: `@import "tailwindcss"` + `@theme` tokens in `src/index.css`, via the `@tailwindcss/vite` plugin). No `tailwind.config.js` content array, no PostCSS Tailwind plugin. shadcn components are added with the v4 CLI and used as-shipped.
 - Contract shape (verbatim): request `{ query: string, history: ChatMessage[], user_id: string }`; `ChatMessage` is `{ id: string, role: "user" | "assistant", content: string }`.
 - Tests first (TDD) for `types`, `askApi`, and `useChat`. Commit after each task.
 
