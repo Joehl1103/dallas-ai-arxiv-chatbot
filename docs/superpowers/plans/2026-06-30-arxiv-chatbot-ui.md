@@ -644,6 +644,20 @@ git commit -m "feat(#2): add shadcn chat components and arxiv.chat design tokens
 - Consumes: `useChat` from `@/hooks/use-chat`; shadcn `MessageScroller`, `Message`, `Bubble`, `Button`, `Input`.
 - Produces: a `ChatPage` default export rendering the header, the message list, and the composer; submitting calls `sendMessage`; an errored assistant message shows a Retry button calling `retryLast`.
 
+**Design fidelity (from the real `arxiv.chat` source — `docs/reference/design/arxiv-rag-chat.source.html`, screenshot `chat.png`):**
+
+Build ONLY the chat column (no sidebar, no Relations tab, no model selector, no attachment/voice buttons — those are Future State, see the deferred section at the end of this plan). Match these specifics from the source:
+
+- **Header:** 56px tall, `border-bottom: 1px solid var(--border)`, horizontal padding 18px. Left: title (`font-size:14px; font-weight:600`, truncates with ellipsis) over subtitle (`font-size:11px; color: muted-foreground`). Use static demo text matching the design: title `"DPR vs sparse retrieval"`, subtitle `"qwen2.5:7b · Ollama · 5 agents"`. (These are presentational; no wiring.)
+- **Message scroll area:** centered column, `max-width: 720px; margin: 0 auto`, horizontal padding 24px, vertical padding 24px.
+- **User message:** right-aligned (`justify-content: flex-end`); bubble uses `--primary` background, `--primary-foreground` text, `padding: 10px 14px`, `border-radius: 16px 16px 4px 16px`, `max-width: 74%`, `font-size:14px; line-height:1.55`.
+- **Assistant message:** a row with `gap: 11px`. Left: a 30px square avatar, `border-radius:8px`, `background: var(--accent)`, `border: 1px solid var(--border)`, centered `✦` glyph (14px). Right column (`max-width:82%`): the content card uses `background: var(--card); border: 1px solid var(--border); padding: 12px 15px; border-radius: 4px 14px 14px 14px; font-size:14px; line-height:1.65; white-space: pre-wrap`.
+- **Error state:** when an assistant message has `status === "error"`, render the inline error text + a **Retry** button (calling `retryLast`) inside/under the assistant card. (The test below asserts a button with accessible name matching `/retry/i`.)
+- **Empty state (no messages):** centered block at ~52vh: a 48px rounded-14px `--accent` square with a 22px `✦`, then `"How can I help you today?"` (20px/600), then a muted helper line. (Suggestion chips from the design are optional polish — skip if they complicate the test; not required.)
+- **Composer:** centered, `max-width:720px`. A rounded card (`border: 1px solid var(--border); border-radius: 14px; background: var(--card); padding: 10px 12px`) containing the `Input`/textarea (`placeholder="Ask about your papers…"`, transparent background, no border) and, on the row below, a right-aligned send `Button` showing `↑`. Submit on Enter and on send-button click. Empty/whitespace input disables the send button. **Do NOT add the attachment/voice/model-selector controls** — Future State.
+- **Footer:** centered muted 11px line: `"Demo · responses are simulated streams over a seeded corpus"`.
+- Use the shadcn `MessageScroller`/`Message`/`Bubble` primitives where they fit; where the design's exact bubble shape (asymmetric radii, the avatar row) isn't expressible through a primitive's API, plain `div`s with the token classes (`bg-primary`, `bg-card`, `border-border`, `text-muted-foreground`, etc.) are fine. The tokens were set in Task 5; use them, not raw hex.
+
 - [ ] **Step 1: Write the failing test**
 
 ```tsx
@@ -895,3 +909,38 @@ git commit -m "docs(#2): add READMEs, env example, and move reference material i
 **Placeholder scan:** No TBD/TODO; every code step shows full code; test bodies are concrete. The one judgment note (Task 6 Step 4, Task 5 Step 1) points to design-source values and shadcn markup that must be read at implementation time — these are genuine "read the real thing" steps, not placeholders, and each has an explicit fallback.
 
 **Type consistency:** `ChatMessage`, `AskRequest`, `Role` defined in Task 2 and consumed unchanged in Tasks 3, 4, 6. `askApi(request, signal?)` signature defined in Task 3, mocked with matching shape in Task 4. `useChat()` return shape defined in Task 4, mocked with matching shape in Task 6.
+
+---
+
+## Future State — Deferred Components (NOT in this issue)
+
+The full `arxiv.chat` design (see `docs/reference/design/arxiv-rag-chat.source.html` and `chat.png`) is a two-pane application. Issue #2 builds **only the chat column** (header + message thread + composer + error/empty states). Everything below is intentionally deferred — captured here so it isn't lost, and so a future issue can pick it up against the same design source. None of these should be built now.
+
+### Left sidebar (~250px, full app shell)
+- Brand: `✦ arxiv.chat` wordmark.
+- **+ New chat** button.
+- **SESSIONS** list — chat history items with titles and a per-item message count badge (e.g. "DPR vs sparse retrieval", "Cross-paper gaps"); selectable/active state.
+- Footer cluster: **Documents** (with `admin` badge), **Preferences**, a user profile row (avatar + name + email, e.g. `shadcn / sh@vercel.com`), and a power/sign-out button.
+
+### Main-pane header extras
+- **Conversation / Relations** tab toggle (segmented control). The chat column is the "Conversation" tab.
+- **Dark/light theme toggle** button (the design supports both themes; this build is dark-only by default).
+
+### Relations panel
+- An alternate main-pane view (the "Relations" tab): a paper-relationship graph with selectable paper nodes and a side inspector ("Click a paper node to inspect its relationships, or run a 'relations' query in chat"). Backed by a corpus of papers with `shares-method` / citation edges.
+
+### Composer extras
+- **Attachment** (📎) and **Voice** (🎙) buttons.
+- **Voice/listening** state: a "Listening… (faster-whisper)" indicator with an animated pulse and a Stop button.
+- **Model selector** chip (e.g. `qwen2.5:7b` with a green status dot).
+
+### Assistant-message extras
+- **SOURCES** cards: per-answer citation chips (numbered `[n]` linking to source cards showing paper title + `§section · tag`). The chat column build may omit these or render them statically; full citation wiring is deferred.
+- **Streaming status line**: an animated shimmer status (e.g. "Retrieval agent · searching Qdrant") shown while `streaming` is true, before content arrives.
+- Empty-state **suggestion chips** (clickable starter prompts).
+
+### Documents & Preferences panels
+- **Documents** panel (admin) and **Preferences** panel are separate main-pane views in the design; not built here.
+
+### Backend / data
+- The design simulates streamed responses over a seeded corpus ("Demo · responses are simulated streams over a seeded corpus"). This build instead does a real `fetch` to the not-yet-existing `${VITE_API_URL}/ask` (per spec). Wiring the real multi-agent backend (router/retrieval/QA/relation/gap agents, Qdrant, Ollama) is the partner's LLM engine — out of scope; see `docs/reference/` architecture.
