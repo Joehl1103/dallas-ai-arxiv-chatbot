@@ -1,0 +1,293 @@
+// frontend/src/components/chat-page.tsx
+//
+// The main chat page: header + scrollable message list + composer + footer.
+// Consumes the useChat hook for all state; no sidebar or extra controls (Future State).
+
+import { useState, useRef } from "react"
+import { useChat } from "@/hooks/use-chat"
+import { Button } from "@/components/ui/button"
+import type { ChatMessage } from "@/lib/types"
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+/**
+ * Static header: title + subtitle, 56 px tall with a bottom border.
+ * Text is presentational demo text — no wiring needed.
+ */
+function ChatHeader() {
+  return (
+    <header
+      className="flex h-14 shrink-0 items-center border-b border-border px-[18px]"
+      style={{ minHeight: "56px" }}
+    >
+      <div className="min-w-0">
+        {/* Title: 14px/600, truncates */}
+        <p
+          className="truncate text-sm font-semibold leading-tight"
+          style={{ fontSize: "14px" }}
+        >
+          DPR vs sparse retrieval
+        </p>
+        {/* Subtitle: 11px, muted */}
+        <p
+          className="text-muted-foreground leading-tight"
+          style={{ fontSize: "11px" }}
+        >
+          qwen2.5:7b · Ollama · 5 agents
+        </p>
+      </div>
+    </header>
+  )
+}
+
+/**
+ * Empty state shown when there are no messages.
+ * Centered vertically at ~52 vh.
+ */
+function EmptyState() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center" style={{ paddingTop: "4vh" }}>
+      {/* 48px accent square with ✦ glyph */}
+      <div
+        className="mb-4 flex items-center justify-center rounded-[14px] bg-accent border border-border"
+        style={{ width: "48px", height: "48px" }}
+      >
+        <span style={{ fontSize: "22px" }} aria-hidden="true">✦</span>
+      </div>
+      <p className="mb-1 text-xl font-semibold">How can I help you today?</p>
+      <p className="text-muted-foreground text-sm">Ask a question about your ArXiv papers.</p>
+    </div>
+  )
+}
+
+/**
+ * A single user bubble: right-aligned, primary background, asymmetric radius.
+ * Uses plain divs because the shadcn Bubble primitive doesn't expose per-corner radius.
+ */
+function UserBubble({ content }: { content: string }) {
+  return (
+    <div className="flex justify-end">
+      <div
+        className="bg-primary text-primary-foreground"
+        style={{
+          padding: "10px 14px",
+          borderRadius: "16px 16px 4px 16px",
+          maxWidth: "74%",
+          fontSize: "14px",
+          lineHeight: "1.55",
+        }}
+      >
+        {content}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The ✦ avatar shown to the left of each assistant message.
+ * 30px square, accent background, rounded-8px, centered glyph.
+ */
+function AssistantAvatar() {
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center bg-accent border border-border rounded-lg"
+      style={{ width: "30px", height: "30px", borderRadius: "8px" }}
+      aria-hidden="true"
+    >
+      <span style={{ fontSize: "14px" }}>✦</span>
+    </div>
+  )
+}
+
+/**
+ * A single assistant bubble row: avatar left + card right.
+ * Shows an inline error message and Retry button when status is "error".
+ */
+function AssistantBubble({
+  message,
+  onRetry,
+}: {
+  message: ChatMessage
+  onRetry: () => void
+}) {
+  const isError = message.status === "error"
+
+  return (
+    <div className="flex items-start" style={{ gap: "11px" }}>
+      <AssistantAvatar />
+
+      {/* Content card: card background, asymmetric radius, pre-wrap text */}
+      <div
+        className="bg-card border border-border text-card-foreground"
+        style={{
+          maxWidth: "82%",
+          padding: "12px 15px",
+          borderRadius: "4px 14px 14px 14px",
+          fontSize: "14px",
+          lineHeight: "1.65",
+          whiteSpace: "pre-wrap",
+        }}
+      >
+        {/* Message content, or empty-content placeholder for streaming */}
+        {message.content || (isError ? null : <span className="opacity-40">…</span>)}
+
+        {/* Error state: inline message + Retry button */}
+        {isError && (
+          <div className="mt-2">
+            <span className="text-sm" style={{ color: "var(--destructive)" }}>
+              Something went wrong.{" "}
+            </span>
+            <Button variant="ghost" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Renders a single chat turn, dispatching to UserBubble or AssistantBubble.
+ */
+function ChatTurn({ message, onRetry }: { message: ChatMessage; onRetry: () => void }) {
+  if (message.role === "user") {
+    return <UserBubble content={message.content} />
+  }
+  return <AssistantBubble message={message} onRetry={onRetry} />
+}
+
+/**
+ * Composer: textarea + send button, inside a rounded card.
+ * Submits on Enter (without Shift) or send button click.
+ * Send is disabled when the draft is empty/whitespace or a send is in flight.
+ */
+function Composer({
+  onSend,
+  isSending,
+}: {
+  onSend: (text: string) => void
+  isSending: boolean
+}) {
+  const [draft, setDraft] = useState("")
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  // Submit the draft if it has non-whitespace content.
+  function submit() {
+    const trimmed = draft.trim()
+    if (trimmed.length === 0) {
+      return
+    }
+    onSend(trimmed)
+    setDraft("")
+  }
+
+  // Submit on Enter; allow Shift+Enter for newlines.
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault()
+      submit()
+    }
+  }
+
+  const canSend = draft.trim().length > 0 && !isSending
+
+  return (
+    <div
+      className="border border-border bg-card"
+      style={{ borderRadius: "14px", padding: "10px 12px" }}
+    >
+      {/* Textarea row: transparent background, no visible border */}
+      <textarea
+        ref={textareaRef}
+        role="textbox"
+        aria-multiline="true"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="Ask about your papers…"
+        rows={1}
+        className="w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+        style={{ border: "none" }}
+      />
+
+      {/* Action row: send button, right-aligned */}
+      <div className="flex justify-end pt-1">
+        <Button
+          variant="default"
+          size="icon"
+          onClick={submit}
+          disabled={!canSend}
+          aria-label="Send message"
+        >
+          ↑
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Footer: one-line centered muted disclaimer.
+ */
+function ChatFooter() {
+  return (
+    <p
+      className="py-2 text-center text-muted-foreground"
+      style={{ fontSize: "11px" }}
+    >
+      Demo · responses are simulated streams over a seeded corpus
+    </p>
+  )
+}
+
+// ─── Page root ────────────────────────────────────────────────────────────────
+
+/**
+ * ChatPage: the full chat column.
+ * Renders header / message area / composer / footer.
+ * Chat state comes entirely from useChat().
+ */
+export default function ChatPage() {
+  const chat = useChat()
+  const hasMessages = chat.messages.length > 0
+
+  return (
+    <div className="flex h-screen flex-col bg-background text-foreground">
+      <ChatHeader />
+
+      {/* Message thread: centered column, max-width 720px */}
+      <div className="flex flex-1 flex-col overflow-y-auto">
+        <div
+          className="mx-auto w-full flex flex-col flex-1"
+          style={{ maxWidth: "720px", padding: "24px" }}
+        >
+          {/* Empty state when no messages */}
+          {!hasMessages && <EmptyState />}
+
+          {/* Message list */}
+          {hasMessages && (
+            <div className="flex flex-col gap-4">
+              {chat.messages.map((message) => (
+                <ChatTurn
+                  key={message.id}
+                  message={message}
+                  onRetry={chat.retryLast}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Composer + footer: centered, max-width 720px */}
+      <div
+        className="mx-auto w-full shrink-0"
+        style={{ maxWidth: "720px", padding: "0 24px 8px" }}
+      >
+        <Composer onSend={chat.sendMessage} isSending={chat.isSending} />
+        <ChatFooter />
+      </div>
+    </div>
+  )
+}
