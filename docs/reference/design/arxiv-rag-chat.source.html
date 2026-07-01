@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; border: 3px solid transparent; background-clip: padding-box; }
+  textarea, input, button { font-family: inherit; }
+  @keyframes shimmerMove { to { background-position: -200% 0; } }
+  @keyframes blink { 0%,50% { opacity: 1; } 50.01%,100% { opacity: 0; } }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes pulseRing { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.8); opacity: 0; } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</helmet>
+
+<template id="__bundler_thumbnail" data-bg-color="#09090b">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="800" fill="#09090b"/>
+    <rect x="430" y="300" width="340" height="120" rx="28" fill="#18181b" stroke="#27272a" stroke-width="3"/>
+    <text x="600" y="378" font-family="system-ui,sans-serif" font-size="92" font-weight="700" fill="#fafafa" text-anchor="middle">✦</text>
+    <text x="600" y="500" font-family="system-ui,sans-serif" font-size="46" font-weight="600" fill="#a1a1aa" text-anchor="middle">arxiv.chat</text>
+  </svg>
+</template>
+<div ref="{{ rootRef }}" style="height:100vh;width:100%;background:var(--bg,#fff);color:var(--fg,#09090b);font-size:14px;overflow:hidden">
+
+<!-- ================= LOGIN ================= -->
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+<div style="height:100%;display:flex;align-items:center;justify-content:center;background:var(--muted);padding:24px">
+  <div style="width:380px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.06);padding:32px">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:24px">
+      <div style="width:44px;height:44px;border-radius:12px;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-size:22px">✦</div>
+      <div style="font-size:19px;font-weight:600;margin-top:6px">arxiv.chat</div>
+      <div style="font-size:13px;color:var(--muted-fg);text-align:center">Multi-agent RAG over your research papers</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <div style="font-size:12px;font-weight:500;margin-bottom:6px">Email</div>
+        <div style="height:38px;border:1px solid var(--border);border-radius:8px;background:var(--bg);display:flex;align-items:center;padding:0 12px;color:var(--muted-fg);font-size:13px">you@lab.edu</div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:500;margin-bottom:6px">Password</div>
+        <div style="height:38px;border:1px solid var(--border);border-radius:8px;background:var(--bg);display:flex;align-items:center;padding:0 12px;color:var(--muted-fg);font-size:13px">••••••••••</div>
+      </div>
+      <button onClick="{{ login }}" style="height:38px;margin-top:6px;border:none;border-radius:8px;background:var(--primary);color:var(--primary-fg);font-size:13px;font-weight:500;cursor:pointer">Log in</button>
+      <button onClick="{{ login }}" style="height:38px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);font-size:13px;font-weight:500;cursor:pointer">Continue with SSO</button>
+    </div>
+    <div style="text-align:center;font-size:12px;color:var(--muted-fg);margin-top:18px">New here? <span style="color:var(--fg);font-weight:500;cursor:pointer" onClick="{{ login }}">Create account</span></div>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= APP ================= -->
+<sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+<div style="height:100%;display:flex">
+
+  <!-- ---------- SIDEBAR ---------- -->
+  <div style="width:248px;flex:none;background:var(--muted);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px">
+    <div style="display:flex;align-items:center;gap:9px;padding:6px 6px 12px">
+      <div style="width:28px;height:28px;border-radius:8px;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-size:15px">✦</div>
+      <div style="font-weight:600;font-size:14px">arxiv.chat</div>
+    </div>
+    <button onClick="{{ newSession }}" style="display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);font-size:13px;font-weight:500;cursor:pointer;padding:0 12px;margin-bottom:14px">
+      <span style="font-size:15px;line-height:1">＋</span> New chat
+    </button>
+    <div style="font-size:11px;font-weight:500;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.04em;padding:0 6px 6px">Sessions</div>
+    <div style="display:flex;flex-direction:column;gap:2px;overflow:auto;flex:1;margin:0 -4px;padding:0 4px">
+      <sc-for list="{{ sessions }}" as="s" hint-placeholder-count="2">
+        <div onClick="{{ s.select }}" style="{{ s.style }}">
+          <span style="font-size:13px;flex:none;opacity:.6">💬</span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">{{ s.title }}</span>
+          <span style="font-size:11px;color:var(--muted-fg);flex:none">{{ s.count }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--border);padding-top:10px;margin-top:8px">
+      <div onClick="{{ goDocuments }}" style="{{ navDocsStyle }}"><span style="opacity:.6">📄</span> Documents <span style="margin-left:auto;font-size:10px;border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--muted-fg)">admin</span></div>
+      <div onClick="{{ goPreferences }}" style="{{ navPrefStyle }}"><span style="opacity:.6">⚙</span> Preferences</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:9px;border-top:1px solid var(--border);padding-top:10px;margin-top:8px">
+      <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">{{ avatarInitial }}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ prefName }}</div>
+        <div style="font-size:11px;color:var(--muted-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ prefEmail }}</div>
+      </div>
+      <button onClick="{{ logout }}" title="Log out" style="width:28px;height:28px;border:1px solid var(--border);border-radius:7px;background:var(--card);color:var(--muted-fg);cursor:pointer;font-size:13px">⏻</button>
+    </div>
+  </div>
+
+  <!-- ---------- MAIN ---------- -->
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)">
+
+    <!-- header -->
+    <div style="height:56px;flex:none;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;padding:0 18px">
+      <div style="min-width:0">
+        <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ headerTitle }}</div>
+        <div style="font-size:11px;color:var(--muted-fg)">{{ headerSub }}</div>
+      </div>
+      <sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+        <div style="margin-left:8px;display:flex;background:var(--muted);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px">
+          <button onClick="{{ goChat }}" style="{{ tabChatStyle }}">Conversation</button>
+          <button onClick="{{ goRelations }}" style="{{ tabRelStyle }}">Relations</button>
+        </div>
+      </sc-if>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <button onClick="{{ toggleDark }}" title="Toggle theme" style="width:34px;height:34px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;font-size:14px">{{ themeIcon }}</button>
+      </div>
+    </div>
+
+    <!-- ===== CHAT PANEL ===== -->
+    <sc-if value="{{ isChat }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+      <div ref="{{ scrollerRef }}" style="flex:1;overflow:auto;padding:24px 0">
+        <div style="max-width:720px;margin:0 auto;padding:0 24px">
+
+          <sc-if value="{{ emptyChat }}" hint-placeholder-val="{{ true }}">
+          <div style="height:52vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px">
+            <div style="width:48px;height:48px;border-radius:14px;background:var(--accent);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px">✦</div>
+            <div style="font-size:20px;font-weight:600;margin-top:6px">How can I help you today?</div>
+            <div style="font-size:13px;color:var(--muted-fg);max-width:380px">Ask across your corpus — the router sends it to retrieval, relation, or gap-analysis agents.</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;max-width:520px">
+              <sc-for list="{{ suggestions }}" as="q" hint-placeholder-count="4">
+                <button onClick="{{ q.use }}" style="border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:9px;padding:8px 12px;font-size:12.5px;cursor:pointer;text-align:left;max-width:240px">{{ q.text }}</button>
+              </sc-for>
+            </div>
+          </div>
+          </sc-if>
+
+          <sc-for list="{{ messages }}" as="m" hint-placeholder-count="2">
+            <sc-if value="{{ m.isUser }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;justify-content:flex-end;padding:8px 0">
+                <div style="max-width:74%;background:var(--primary);color:var(--primary-fg);padding:10px 14px;border-radius:16px 16px 4px 16px;font-size:14px;line-height:1.55;white-space:pre-wrap">{{ m.content }}</div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ m.isAssistant }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;gap:11px;padding:8px 0">
+                <div style="width:30px;height:30px;flex:none;border-radius:8px;background:var(--accent);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:14px">✦</div>
+                <div style="max-width:82%;display:flex;flex-direction:column;gap:9px;min-width:0">
+                  <sc-if value="{{ m.streaming }}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex;align-items:center;gap:8px;height:18px">
+                      <span style="display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--muted-fg);animation:blink 1s steps(1) infinite"></span>
+                      <span style="font-size:12.5px;background:linear-gradient(90deg,var(--muted-fg) 30%,var(--fg) 50%,var(--muted-fg) 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmerMove 1.5s linear infinite">{{ m.status }}</span>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ m.hasContent }}" hint-placeholder-val="{{ true }}">
+                    <div style="background:var(--card);border:1px solid var(--border);padding:12px 15px;border-radius:4px 14px 14px 14px;font-size:14px;line-height:1.65;white-space:pre-wrap;color:var(--fg)">{{ m.content }}</div>
+                  </sc-if>
+                  <sc-if value="{{ m.showSources }}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex;flex-direction:column;gap:7px">
+                      <div style="font-size:11px;font-weight:500;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.04em">Sources</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px">
+                        <sc-for list="{{ m.sources }}" as="s" hint-placeholder-count="2">
+                          <div onClick="{{ s.open }}" style="display:flex;align-items:center;gap:9px;max-width:248px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);cursor:pointer">
+                            <div style="width:24px;height:24px;flex:none;border-radius:6px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">{{ s.n }}</div>
+                            <div style="min-width:0">
+                              <div style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.title }}</div>
+                              <div style="font-size:11px;color:var(--muted-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.section }} · {{ s.tag }}</div>
+                            </div>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-if>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- input -->
+      <div style="flex:none;padding:0 24px 22px">
+        <div style="max-width:720px;margin:0 auto">
+          <sc-if value="{{ listening }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--muted)">
+              <span style="position:relative;width:10px;height:10px"><span style="position:absolute;inset:0;border-radius:50%;background:#ef4444"></span><span style="position:absolute;inset:0;border-radius:50%;background:#ef4444;animation:pulseRing 1.2s ease-out infinite"></span></span>
+              <span style="font-size:12.5px;background:linear-gradient(90deg,var(--muted-fg) 30%,var(--fg) 50%,var(--muted-fg) 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmerMove 1.5s linear infinite">Listening… (faster-whisper)</span>
+              <button onClick="{{ stopVoice }}" style="margin-left:auto;font-size:12px;border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:7px;padding:4px 10px;cursor:pointer">Stop</button>
+            </div>
+          </sc-if>
+          <div style="border:1px solid var(--border);border-radius:14px;background:var(--card);padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)">
+            <textarea value="{{ input }}" onChange="{{ setInput }}" onKeyDown="{{ onKey }}" placeholder="Ask about your papers…" rows="1" style="width:100%;border:none;outline:none;resize:none;background:transparent;color:var(--fg);font-size:14px;line-height:1.5;max-height:140px;min-height:24px"></textarea>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+              <button title="Attach" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--muted-fg);cursor:pointer">📎</button>
+              <button onClick="{{ startVoice }}" title="Voice" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--muted-fg);cursor:pointer">🎙</button>
+              <div style="display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--muted-fg)"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e"></span>{{ model }}</div>
+              <button onClick="{{ send }}" style="{{ sendStyle }}" title="Send">↑</button>
+            </div>
+          </div>
+          <div style="text-align:center;font-size:11px;color:var(--muted-fg);margin-top:8px">Demo · responses are simulated streams over a seeded corpus</div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ===== RELATIONS PANEL ===== -->
+    <sc-if value="{{ isRelations }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;min-height:0;overflow:auto;padding:24px">
+      <div style="max-width:920px;margin:0 auto;display:flex;gap:20px;flex-wrap:wrap">
+        <div style="flex:1;min-width:560px;border:1px solid var(--border);border-radius:14px;background:var(--card);padding:18px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div style="font-size:14px;font-weight:600">Relation map</div>
+            <div style="font-size:11px;color:var(--muted-fg)">{{ graphHint }}</div>
+          </div>
+          <div style="position:relative;width:600px;height:380px;margin:8px auto 0">
+            <svg width="600" height="380" style="position:absolute;inset:0;overflow:visible">
+              <sc-for list="{{ edges }}" as="e" hint-placeholder-count="7">
+                <line x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}" stroke="{{ e.color }}" stroke-width="{{ e.width }}" stroke-dasharray="{{ e.dash }}" stroke-linecap="round" opacity="{{ e.opacity }}"></line>
+              </sc-for>
+            </svg>
+            <sc-for list="{{ edgeLabels }}" as="l" hint-placeholder-count="7">
+              <div style="{{ l.style }}">{{ l.text }}</div>
+            </sc-for>
+            <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="5">
+              <div onClick="{{ n.select }}" style="{{ n.style }}">
+                <div style="font-size:13px;font-weight:600">{{ n.label }}</div>
+                <div style="font-size:10.5px;color:var(--muted-fg);margin-top:2px">{{ n.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--fg)">
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:0;border-top:2px solid #71717a;display:inline-block"></span>builds-on</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:0;border-top:2px solid #2563eb;display:inline-block"></span>shares-method</span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:22px;height:0;border-top:2px dashed #dc2626;display:inline-block"></span>contradicts</span>
+          </div>
+        </div>
+        <div style="width:300px;flex:none">
+          <div style="border:1px solid var(--border);border-radius:14px;background:var(--card);padding:16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">{{ detailTitle }}</div>
+            <div style="font-size:12px;color:var(--muted-fg);margin-bottom:12px">{{ detailSub }}</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <sc-for list="{{ detailRels }}" as="r" hint-placeholder-count="3">
+                <div style="display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--bg)">
+                  <span style="font-size:11px;font-weight:500;padding:2px 7px;border-radius:6px;color:#fff;background:{{ r.color }};flex:none">{{ r.type }}</span>
+                  <span style="font-size:12.5px;font-weight:500">{{ r.other }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ detailEmpty }}" hint-placeholder-val="{{ true }}">
+                <div style="font-size:12.5px;color:var(--muted-fg);line-height:1.5">Click a paper node to inspect its relationships, or run a "relations" query in chat.</div>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ===== DOCUMENTS PANEL ===== -->
+    <sc-if value="{{ isDocuments }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;min-height:0;overflow:auto;padding:24px">
+      <div style="max-width:860px;margin:0 auto">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <span style="font-size:12px;color:var(--muted-fg);margin-right:2px">Themes</span>
+            <sc-for list="{{ themeChips }}" as="t" hint-placeholder-count="4">
+              <button onClick="{{ t.set }}" style="{{ t.style }}">{{ t.label }}</button>
+            </sc-for>
+          </div>
+          <button onClick="{{ ingest }}" style="margin-left:auto;display:flex;align-items:center;gap:7px;height:36px;border:none;border-radius:8px;background:var(--primary);color:var(--primary-fg);font-size:13px;font-weight:500;cursor:pointer;padding:0 14px">＋ Ingest paper</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <sc-for list="{{ filteredDocs }}" as="d" hint-placeholder-count="4">
+            <div style="border:1px solid var(--border);border-radius:12px;background:var(--card);padding:14px;display:flex;gap:12px">
+              <div style="width:40px;height:50px;flex:none;border-radius:6px;border:1px solid var(--border);background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:17px">📄</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px;font-weight:600;font-family:'Geist Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.name }}</div>
+                <div style="font-size:11.5px;color:var(--muted-fg);margin-top:2px">{{ d.tag }} · {{ d.theme }}</div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+                  <span style="{{ d.statusStyle }}">{{ d.statusLabel }}</span>
+                  <span style="font-size:11px;color:var(--muted-fg)">{{ d.chunkLabel }}</span>
+                </div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:14px;border:1.5px dashed var(--border);border-radius:12px;padding:22px;text-align:center;color:var(--muted-fg)">
+          <div style="font-size:13px;font-weight:500;color:var(--fg)">Drop PDFs or paste an arXiv ID</div>
+          <div style="font-size:11.5px;font-family:'Geist Mono',monospace;margin-top:4px">parse → chunk → embed → Qdrant</div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ===== PREFERENCES PANEL ===== -->
+    <sc-if value="{{ isPreferences }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:1;min-height:0;overflow:auto;padding:24px">
+      <div style="max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:22px">
+        <div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:3px">User info</div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-bottom:12px">Identity used for personalization.</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div>
+              <div style="font-size:12px;font-weight:500;margin-bottom:6px">Name</div>
+              <input value="{{ prefName }}" onChange="{{ setName }}" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);padding:0 12px;font-size:13px;outline:none"></input>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:500;margin-bottom:6px">Email</div>
+              <input value="{{ prefEmail }}" onChange="{{ setEmail }}" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);padding:0 12px;font-size:13px;outline:none"></input>
+            </div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:20px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:3px">System prompt</div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-bottom:12px">Prepended to every QA-agent call.</div>
+          <textarea value="{{ prefSystem }}" onChange="{{ setSystem }}" rows="4" style="width:100%;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);padding:10px 12px;font-size:13px;line-height:1.55;outline:none;resize:vertical;font-family:'Geist Mono',monospace"></textarea>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:20px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:3px">Interests</div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-bottom:12px">Bias retrieval and relation discovery.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <sc-for list="{{ interestChips }}" as="i" hint-placeholder-count="3">
+              <span style="display:flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card)">{{ i.label }} <span onClick="{{ i.remove }}" style="cursor:pointer;color:var(--muted-fg);font-size:13px">×</span></span>
+            </sc-for>
+            <button onClick="{{ addInterest }}" style="font-size:12.5px;padding:5px 10px;border:1px dashed var(--border);border-radius:8px;background:transparent;color:var(--muted-fg);cursor:pointer">＋ add</button>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:18px">
+          <button onClick="{{ savePrefs }}" style="height:38px;border:none;border-radius:8px;background:var(--primary);color:var(--primary-fg);font-size:13px;font-weight:500;cursor:pointer;padding:0 20px">Save changes</button>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= SOURCE DIALOG ================= -->
+<sc-if value="{{ openDoc }}" hint-placeholder-val="{{ true }}">
+<div onClick="{{ closeDoc }}" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:50">
+  <div style="width:520px;max-width:100%;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden">
+    <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:12px">
+      <div style="width:30px;height:30px;flex:none;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center">📄</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:600">{{ docTitle }}</div>
+        <div style="font-size:12px;color:var(--muted-fg)">{{ docMeta }}</div>
+      </div>
+      <button onClick="{{ closeDoc }}" style="width:28px;height:28px;border:1px solid var(--border);border-radius:7px;background:var(--card);color:var(--muted-fg);cursor:pointer">×</button>
+    </div>
+    <div style="padding:18px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="font-size:11px;font-weight:500;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.04em">Retrieved chunk</span>
+        <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:var(--accent);color:var(--fg)">cosine {{ docScore }}</span>
+      </div>
+      <div style="font-size:13.5px;line-height:1.7;color:var(--fg);font-family:'Geist Mono',monospace;background:var(--muted);border:1px solid var(--border);border-radius:10px;padding:14px">{{ docChunk }}</div>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= TOAST ================= -->
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ true }}">
+<div style="position:fixed;bottom:22px;right:22px;z-index:60;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:12px 14px">
+  <span style="width:18px;height:18px;border-radius:50%;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px">✓</span>
+  <span style="font-size:13px;font-weight:500">{{ toast }}</span>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{}">
+const LIGHT = { '--bg':'#ffffff','--fg':'#09090b','--card':'#ffffff','--muted':'#f4f4f5','--muted-fg':'#71717a','--border':'#e4e4e7','--primary':'#18181b','--primary-fg':'#fafafa','--accent':'#f4f4f5' };
+const DARK = { '--bg':'#09090b','--fg':'#fafafa','--card':'#18181b','--muted':'#1c1c1f','--muted-fg':'#a1a1aa','--border':'#27272a','--primary':'#fafafa','--primary-fg':'#18181b','--accent':'#27272a' };
+const ETYPE = { 'builds-on':{color:'#71717a',dash:'0'}, 'shares-method':{color:'#2563eb',dash:'0'}, 'contradicts':{color:'#dc2626',dash:'6 5'} };
+
+class Component extends DCLogic {
+  PAPERS = {
+    P1:{title:'Dense Passage Retrieval', sub:'Karpukhin 2020', tag:'DPR', section:'§3 Dense Retriever', score:'0.91', chunk:'We train a BERT dual-encoder so the inner product of the question and passage embeddings is high for relevant pairs. Retrieval is then a maximum inner-product search over a FAISS index of all passage vectors.'},
+    P2:{title:'Retrieval-Augmented Generation', sub:'Lewis 2020', tag:'RAG', section:'§2 Methods', score:'0.88', chunk:'We marginalize the seq2seq (BART) output over the top-k documents returned by the DPR retriever, training the generator and query encoder jointly while keeping the document index fixed.'},
+    P3:{title:'REALM: Retrieval-Augmented Pre-Training', sub:'Guu 2020', tag:'REALM', section:'§2 Approach', score:'0.84', chunk:'During pre-training the model attends over documents retrieved from a knowledge corpus; the retriever is updated end-to-end via the masked-language-model signal using maximum inner product search.'},
+    P4:{title:'Fusion-in-Decoder', sub:'Izacard 2021', tag:'FiD', section:'§3 Model', score:'0.83', chunk:'Each retrieved passage is encoded independently; the decoder then attends jointly over all encoded passages, letting the model fuse evidence from up to one hundred passages at generation time.'},
+    P5:{title:'Self-RAG', sub:'Asai 2023', tag:'Self-RAG', section:'§3 Method', score:'0.80', chunk:'The model emits reflection tokens that decide when retrieval is needed and critique whether each generated segment is actually supported by the retrieved evidence.'},
+  };
+  NODES = [
+    {id:'P1',x:95,y:300,label:'DPR',sub:'Karpukhin 2020'},
+    {id:'P2',x:300,y:185,label:'RAG',sub:'Lewis 2020'},
+    {id:'P3',x:120,y:75,label:'REALM',sub:'Guu 2020'},
+    {id:'P4',x:485,y:300,label:'FiD',sub:'Izacard 2021'},
+    {id:'P5',x:490,y:75,label:'Self-RAG',sub:'Asai 2023'},
+  ];
+  EDGES = [
+    {a:'P2',b:'P1',type:'builds-on'},
+    {a:'P2',b:'P3',type:'builds-on'},
+    {a:'P4',b:'P1',type:'builds-on'},
+    {a:'P5',b:'P2',type:'builds-on'},
+    {a:'P4',b:'P2',type:'shares-method'},
+    {a:'P3',b:'P1',type:'shares-method'},
+    {a:'P5',b:'P4',type:'contradicts'},
+  ];
+  state = {
+    view:'login', panel:'chat', dark:false,
+    sessions:[
+      {id:'s1',title:'DPR vs sparse retrieval',messages:[
+        {id:'m1',role:'user',content:'What problem does DPR solve?'},
+        {id:'m2',role:'assistant',content:'Dense Passage Retrieval (DPR) replaces sparse lexical matching like BM25 with learned dense embeddings [1]. A BERT dual-encoder maps questions and passages into a shared vector space, so retrieval becomes maximum inner-product search over an ANN index [1]. Trained on question–passage pairs with in-batch negatives, it lifts top-20 retrieval accuracy by 9–19% over BM25 on open-domain QA [1].',sources:[{n:1,paperId:'P1'}]},
+      ]},
+      {id:'s2',title:'Cross-paper gaps',messages:[]},
+    ],
+    activeId:'s1', input:'', thinking:false,
+    selectedNode:null,
+    docs:[
+      {id:'d1',name:'dense-passage-retrieval.pdf',paperId:'P1',theme:'Retrieval',status:'ingested',chunks:42},
+      {id:'d2',name:'rag-knowledge-intensive.pdf',paperId:'P2',theme:'RAG',status:'ingested',chunks:55},
+      {id:'d3',name:'realm-pretraining.pdf',paperId:'P3',theme:'Retrieval',status:'parsing',chunks:0},
+      {id:'d4',name:'fusion-in-decoder.pdf',paperId:'P4',theme:'RAG',status:'queued',chunks:0},
+    ],
+    themeFilter:'All',
+    prefs:{name:'shadcn', email:'sh@vercel.com', system:'You are a precise research assistant. Answer only from the retrieved context and cite each claim as [n].', interests:['retrieval','RAG','agents']},
+    openDocId:null, toast:null, listening:false, model:'qwen2.5:7b',
+  };
+  _n = 100;
+
+  componentDidMount(){ this.applyTheme(); }
+  componentDidUpdate(){ this.applyTheme(); if(this._scroller && this.state.panel==='chat'){ this._scroller.scrollTop = this._scroller.scrollHeight; } }
+  applyTheme(){ if(!this._root) return; const v=this.state.dark?DARK:LIGHT; for(const k in v) this._root.style.setProperty(k,v[k]); this._root.style.setProperty('color-scheme',this.state.dark?'dark':'light'); }
+
+  uid(p){ return (p||'x')+(this._n++); }
+  active(){ return this.state.sessions.find(s=>s.id===this.state.activeId) || this.state.sessions[0]; }
+  showToast(t){ this.setState({toast:t}); clearTimeout(this._tt); this._tt=setTimeout(()=>this.setState({toast:null}),2200); }
+
+  answerFor(q){
+    const s=q.toLowerCase();
+    if(/realm/.test(s) || (/(differ|versus|\bvs\b|compare|difference)/.test(s) && /rag/.test(s)))
+      return {content:'Both REALM and RAG couple a retriever with a generator, but the training signal differs. REALM pre-trains the retriever end-to-end with a masked-language-model objective, treating retrieval as a latent variable during pre-training [1]. RAG instead fine-tunes a pretrained seq2seq model over a non-parametric Wikipedia memory indexed with DPR, marginalizing the generator over the top-k retrieved documents [2][3]. So REALM bakes retrieval into pre-training; RAG bolts a learned retriever onto an existing generator at fine-tuning time.',sources:[{n:1,paperId:'P3'},{n:2,paperId:'P2'},{n:3,paperId:'P1'}]};
+    if(/(gap|missing|under.?explored|future|open problem|weakness)/.test(s))
+      return {content:'Gap analysis across the corpus surfaces three under-explored areas:\n\n1. When-to-retrieve — most papers retrieve unconditionally; only Self-RAG learns whether retrieval is needed [3], leaving adaptive retrieval cost largely open [1][2].\n2. Multi-hop grounding — DPR and FiD optimize single-shot passage relevance [1]; iterative or graph-structured retrieval is barely touched.\n3. Faithfulness checks — citations are produced but rarely verified; no paper closes the loop with automatic grounding evaluation.',sources:[{n:1,paperId:'P1'},{n:2,paperId:'P2'},{n:3,paperId:'P5'}]};
+    if(/(share|shares|method|common|similar|fusion|fid)/.test(s))
+      return {content:'FiD and RAG share a core method: both condition the decoder on multiple retrieved passages rather than one document [1][2]. FiD encodes each passage independently and fuses them in the decoder, scaling to ~100 passages [1]; RAG marginalizes the generator over the top-k documents [2]. That shared decoder-side fusion of evidence is why the relation graph links them with a shares-method edge.',sources:[{n:1,paperId:'P4'},{n:2,paperId:'P2'}]};
+    if(/(dpr|dense|sparse|bm25|retriev)/.test(s))
+      return {content:'Dense Passage Retrieval (DPR) replaces sparse lexical matching like BM25 with learned dense embeddings [1]. A BERT dual-encoder maps questions and passages into a shared vector space, so retrieval becomes maximum inner-product search over an ANN index [1]. Trained on question–passage pairs with in-batch negatives, it lifts top-20 retrieval accuracy by 9–19% over BM25 on open-domain QA [1].',sources:[{n:1,paperId:'P1'}]};
+    return {content:'Routing your question to the retrieval agent, the top chunks from the indexed corpus are passed to the QA agent, which answers only from them and cites each claim [1][2]. Connect Ollama + Qdrant to ground answers in your own papers — this demo streams over a seeded set.',sources:[{n:1,paperId:'P2'},{n:2,paperId:'P1'}]};
+  }
+
+  setInput=(e)=>this.setState({input:e.target.value});
+  onKey=(e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); this.send(); } };
+  send=()=>{
+    const q=this.state.input.trim(); if(!q || this.state.thinking) return;
+    const sid=this.state.activeId; const ans=this.answerFor(q);
+    const um={id:this.uid('u'),role:'user',content:q};
+    const aid=this.uid('a');
+    const am={id:aid,role:'assistant',content:'',streaming:true,status:'Retrieval agent · searching Qdrant',sources:ans.sources};
+    this.setState(st=>({
+      input:'', thinking:true,
+      sessions:st.sessions.map(s=>s.id===sid?{...s,title:s.messages.length?s.title:q.slice(0,38),messages:[...s.messages,um,am]}:s)
+    }));
+    setTimeout(()=>this.patch(sid,aid,{status:'QA agent · synthesizing'}),700);
+    setTimeout(()=>this.stream(sid,aid,ans.content),1050);
+  };
+  stream(sid,aid,full){
+    const w=full.split(/(\s+)/); let i=0;
+    clearInterval(this._timer);
+    this._timer=setInterval(()=>{
+      i+=2; const done=i>=w.length;
+      this.patch(sid,aid,{content:w.slice(0,i).join(''),streaming:!done,status:done?null:'QA agent · synthesizing'});
+      if(done){ clearInterval(this._timer); this.setState({thinking:false}); }
+    },40);
+  }
+  patch(sid,aid,p){ this.setState(st=>({sessions:st.sessions.map(s=>s.id!==sid?s:{...s,messages:s.messages.map(m=>m.id===aid?{...m,...p}:m)})})); }
+
+  newSession=()=>{ const id=this.uid('s'); this.setState(st=>({sessions:[{id,title:'New chat',messages:[]},...st.sessions],activeId:id,panel:'chat'})); };
+  selectSession(id){ this.setState({activeId:id,panel:'chat'}); }
+  toggleDark=()=>this.setState(st=>({dark:!st.dark}));
+  login=()=>this.setState({view:'app'});
+  logout=()=>this.setState({view:'login'});
+
+  toggleNode(id){ this.setState(st=>({selectedNode:st.selectedNode===id?null:id})); }
+  openSource(paperId){ this.setState({openDocId:paperId}); }
+  closeDoc=()=>this.setState({openDocId:null});
+
+  ingest=()=>{
+    const id=this.uid('d');
+    this.setState(st=>({docs:[...st.docs,{id,name:'self-rag-reflection.pdf',paperId:'P5',theme:'Agents',status:'queued',chunks:0}]}));
+    setTimeout(()=>this.setDoc(id,{status:'parsing'}),800);
+    setTimeout(()=>{ this.setDoc(id,{status:'ingested',chunks:38}); this.showToast('self-rag-reflection.pdf ingested · 38 chunks'); },2400);
+  };
+  setDoc(id,p){ this.setState(st=>({docs:st.docs.map(d=>d.id===id?{...d,...p}:d)})); }
+  setTheme(t){ this.setState({themeFilter:t}); }
+
+  setName=(e)=>this.setState(st=>({prefs:{...st.prefs,name:e.target.value}}));
+  setEmail=(e)=>this.setState(st=>({prefs:{...st.prefs,email:e.target.value}}));
+  setSystem=(e)=>this.setState(st=>({prefs:{...st.prefs,system:e.target.value}}));
+  removeInterest(i){ this.setState(st=>({prefs:{...st.prefs,interests:st.prefs.interests.filter((_,k)=>k!==i)}})); }
+  addInterest=()=>this.setState(st=>({prefs:{...st.prefs,interests:[...st.prefs.interests,'new-topic']}}));
+  savePrefs=()=>this.showToast('Preferences saved');
+
+  startVoice=()=>{ this.setState({listening:true}); clearTimeout(this._vt); this._vt=setTimeout(()=>this.setState({listening:false,input:'Which papers share a method?'}),2200); };
+  stopVoice=()=>{ clearTimeout(this._vt); this.setState({listening:false}); };
+
+  navStyle(active){ return {display:'flex',alignItems:'center',gap:'9px',height:'34px',padding:'0 8px',borderRadius:'8px',fontSize:'13px',cursor:'pointer',color:active?'var(--fg)':'var(--muted-fg)',background:active?'var(--card)':'transparent',border:active?'1px solid var(--border)':'1px solid transparent',fontWeight:active?'500':'400'}; }
+  tabStyle(active){ return {border:'none',borderRadius:'7px',padding:'5px 12px',fontSize:'12.5px',fontWeight:'500',cursor:'pointer',color:active?'var(--fg)':'var(--muted-fg)',background:active?'var(--card)':'transparent',boxShadow:active?'0 1px 2px rgba(0,0,0,.06)':'none'}; }
+
+  renderVals(){
+    const st=this.state; const P=this.PAPERS; const panel=st.panel;
+    const act=this.active();
+    const sel=st.selectedNode;
+    const connected=(id)=> this.EDGES.some(e=>(e.a===sel&&e.b===id)||(e.b===sel&&e.a===id));
+    const nodePos={}; this.NODES.forEach(n=>nodePos[n.id]={x:n.x,y:n.y});
+
+    // graph nodes
+    const nodes=this.NODES.map(n=>{ const on=sel?(sel===n.id||connected(n.id)):true; return {
+      label:n.label, sub:n.sub, select:()=>this.toggleNode(n.id),
+      style:{position:'absolute',left:n.x+'px',top:n.y+'px',transform:'translate(-50%,-50%)',width:'108px',padding:'9px 8px',borderRadius:'12px',textAlign:'center',cursor:'pointer',background:'var(--card)',border:sel===n.id?'2px solid var(--fg)':'1px solid var(--border)',boxShadow:'0 1px 3px rgba(0,0,0,.06)',opacity:on?1:0.32,transition:'all .15s'}
+    };});
+    const edges=this.EDGES.map(e=>{ const s=ETYPE[e.type]; const a=nodePos[e.a],b=nodePos[e.b]; const on=!sel||e.a===sel||e.b===sel; return {
+      x1:a.x,y1:a.y,x2:b.x,y2:b.y,color:s.color,dash:s.dash,width:on&&sel?2.6:1.7,opacity:on?0.95:0.12 };});
+    const edgeLabels=this.EDGES.map(e=>{ const s=ETYPE[e.type]; const a=nodePos[e.a],b=nodePos[e.b]; const on=!sel||e.a===sel||e.b===sel; return {
+      text:e.type, style:{position:'absolute',left:((a.x+b.x)/2)+'px',top:((a.y+b.y)/2)+'px',transform:'translate(-50%,-50%)',fontSize:'10px',fontWeight:500,color:'#fff',background:s.color,padding:'1px 6px',borderRadius:'5px',opacity:on?(sel?1:0.85):0.1,pointerEvents:'none',whiteSpace:'nowrap'} };});
+    const detailRels = sel ? this.EDGES.filter(e=>e.a===sel||e.b===sel).map(e=>({type:e.type,color:ETYPE[e.type].color,other:P[e.a===sel?e.b:e.a].tag})) : [];
+
+    // docs
+    const statusMap={ingested:{bg:'#16a34a',label:'ingested'},parsing:{bg:'#d97706',label:'parsing…'},queued:{bg:'#71717a',label:'queued'}};
+    const filteredDocs=st.docs.filter(d=>st.themeFilter==='All'||d.theme===st.themeFilter).map(d=>{ const s=statusMap[d.status]; return {
+      name:d.name, tag:P[d.paperId].tag, theme:d.theme,
+      statusLabel:s.label, chunkLabel:d.chunks?d.chunks+' chunks':'—',
+      statusStyle:{fontSize:'11px',fontWeight:500,color:'#fff',background:s.bg,padding:'2px 8px',borderRadius:'6px'} };});
+    const themeChips=['All','Retrieval','RAG','Agents'].map(t=>({label:t,set:()=>this.setTheme(t),
+      style:{fontSize:'12px',padding:'5px 11px',borderRadius:'8px',cursor:'pointer',border:'1px solid var(--border)',background:st.themeFilter===t?'var(--primary)':'var(--card)',color:st.themeFilter===t?'var(--primary-fg)':'var(--fg)'}}));
+
+    const od = st.openDocId ? P[st.openDocId] : null;
+
+    return {
+      isLogin: st.view==='login', isApp: st.view==='app',
+      isChat: panel==='chat', isRelations: panel==='relations', isDocuments: panel==='documents', isPreferences: panel==='preferences',
+      showTabs: panel==='chat'||panel==='relations',
+      themeIcon: st.dark?'☀':'☾',
+      // sessions
+      sessions: st.sessions.map(s=>({ title:s.title, count:s.messages.length||'', select:()=>this.selectSession(s.id),
+        style:{display:'flex',alignItems:'center',gap:'8px',height:'34px',padding:'0 9px',borderRadius:'8px',fontSize:'13px',cursor:'pointer',color:s.id===st.activeId?'var(--fg)':'var(--muted-fg)',background:(s.id===st.activeId&&(panel==='chat'||panel==='relations'))?'var(--card)':'transparent',border:(s.id===st.activeId&&(panel==='chat'||panel==='relations'))?'1px solid var(--border)':'1px solid transparent',fontWeight:s.id===st.activeId?'500':'400'} })),
+      navDocsStyle:this.navStyle(panel==='documents'), navPrefStyle:this.navStyle(panel==='preferences'),
+      goDocuments:()=>this.setState({panel:'documents'}), goPreferences:()=>this.setState({panel:'preferences'}),
+      goChat:()=>this.setState({panel:'chat'}), goRelations:()=>this.setState({panel:'relations'}),
+      tabChatStyle:this.tabStyle(panel==='chat'), tabRelStyle:this.tabStyle(panel==='relations'),
+      newSession:this.newSession, toggleDark:this.toggleDark, login:this.login, logout:this.logout,
+      avatarInitial:(st.prefs.name||'?').slice(0,1).toUpperCase(), prefName:st.prefs.name, prefEmail:st.prefs.email,
+      // header
+      headerTitle: panel==='documents'?'Documents':panel==='preferences'?'User Preferences':act.title,
+      headerSub: panel==='documents'?'Corpus library · ingestion':panel==='preferences'?'Account & retrieval settings':(st.model+' · Ollama · 5 agents'),
+      // chat
+      emptyChat: act.messages.length===0,
+      messages: act.messages.map(m=>({
+        isUser:m.role==='user', isAssistant:m.role==='assistant',
+        content:m.content, streaming:!!m.streaming, status:m.status, hasContent:(m.content||'').length>0,
+        showSources: !m.streaming && m.sources && m.sources.length>0,
+        sources:(m.sources||[]).map(s=>({n:s.n,title:P[s.paperId].title,section:P[s.paperId].section,tag:P[s.paperId].tag,open:()=>this.openSource(s.paperId)})),
+      })),
+      suggestions:[
+        {text:'What problem does DPR solve?',use:()=>this.useSug('What problem does DPR solve?')},
+        {text:'How does RAG differ from REALM?',use:()=>this.useSug('How does RAG differ from REALM?')},
+        {text:'What gaps exist across these papers?',use:()=>this.useSug('What gaps exist across these papers?')},
+        {text:'Which papers share a method?',use:()=>this.useSug('Which papers share a method?')},
+      ],
+      input:st.input, setInput:this.setInput, onKey:this.onKey, send:this.send, model:st.model,
+      sendStyle:{width:'32px',height:'32px',marginLeft:'auto',border:'none',borderRadius:'8px',cursor:(st.input.trim()&&!st.thinking)?'pointer':'not-allowed',background:'var(--primary)',color:'var(--primary-fg)',opacity:(st.input.trim()&&!st.thinking)?1:0.4,fontSize:'15px'},
+      listening:st.listening, startVoice:this.startVoice, stopVoice:this.stopVoice,
+      // relations
+      nodes, edges, edgeLabels,
+      graphHint: sel?'Showing relations for '+P[sel].tag:'5 papers · click a node',
+      detailTitle: sel?P[sel].tag+' — '+P[sel].title:'No selection',
+      detailSub: sel?P[sel].sub:'',
+      detailRels, detailEmpty: !sel,
+      // docs
+      themeChips, filteredDocs, ingest:this.ingest,
+      // prefs
+      prefSystem:st.prefs.system, setName:this.setName, setEmail:this.setEmail, setSystem:this.setSystem,
+      interestChips:st.prefs.interests.map((label,i)=>({label,remove:()=>this.removeInterest(i)})),
+      addInterest:this.addInterest, savePrefs:this.savePrefs,
+      // dialog + toast
+      openDoc:!!od, docTitle:od?od.title:'', docMeta:od?(od.sub+' · '+od.section):'', docChunk:od?od.chunk:'', docScore:od?od.score:'', closeDoc:this.closeDoc,
+      toast:st.toast,
+      rootRef:(el)=>{this._root=el; if(el) this.applyTheme();},
+      scrollerRef:(el)=>{this._scroller=el;},
+    };
+  }
+  useSug(t){ this.setState({input:t},()=>this.send()); }
+}
+</script>
+</body>
+</html>
