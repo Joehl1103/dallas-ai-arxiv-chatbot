@@ -1,36 +1,16 @@
 # Design Decisions — arxiv.chat Frontend
 
-A running log of the design decisions behind this frontend. Each entry records
-**what** was decided, **why**, and any **consequences** worth remembering. Append
-new decisions at the top so the most recent context is easy to find.
+A running log of the design decisions behind this frontend — UI/UX, layout,
+component structure, and architecture. Each entry records **what** was decided,
+**why**, and any **consequences** worth remembering. Append new decisions at the
+top so the most recent context is easy to find.
 
 The goal of this document is to answer "why is it built this way?" for a future
 reader (including future us) without having to reverse-engineer it from the code.
 
----
-
-## Code style: Prettier with semicolons (2026-07-01)
-
-**Decision:** Formatting is owned by Prettier (`.prettierrc.json`), not by a
-linter. Style is: semicolons required, double quotes, trailing commas.
-
-**Why:**
-
-- The project already uses **oxlint** for code-quality rules. Adding ESLint on
-  top would mean two linters that can disagree — extra config and dependencies
-  for no real gain. The industry-standard split is: a linter finds bugs, a
-  formatter owns whitespace/semicolons. So Prettier handles style, oxlint keeps
-  handling rules like `react/rules-of-hooks`.
-- Semicolons were chosen over the earlier no-semicolon style to avoid a class of
-  automatic-semicolon-insertion (ASI) edge cases and to match the more common
-  industry convention.
-
-**Consequences:**
-
-- All existing source was reformatted in one pass — expect a large but purely
-  mechanical diff in that commit.
-- `npm run format` writes changes; `npm run format:check` verifies without
-  writing (intended for CI).
+Code-syntax and formatting rules do **not** live here — those are declared by
+their config files (`.prettierrc.json` for formatting, `.oxlintrc.json` for lint
+rules), which are the canonical, executable documentation for style.
 
 ---
 
