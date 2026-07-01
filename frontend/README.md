@@ -27,7 +27,14 @@ npm test
 npm run build
 ```
 
-Other scripts: `npm run lint` (oxlint), `npm run preview` (preview the build locally).
+Other scripts:
+
+- `npm run lint` — lint with oxlint
+- `npm run format` — format all files with Prettier (writes changes)
+- `npm run format:check` — verify formatting without writing (used in CI)
+- `npm run preview` — preview the production build locally
+
+Code style is enforced by Prettier (`.prettierrc.json`): semicolons required, double quotes, trailing commas.
 
 ## Environment Variable
 
@@ -37,8 +44,8 @@ Copy `.env.example` to `.env.local` and set the backend URL:
 cp .env.example .env.local
 ```
 
-| Variable | Default | Description |
-|---|---|---|
+| Variable       | Default                 | Description                                     |
+| -------------- | ----------------------- | ----------------------------------------------- |
 | `VITE_API_URL` | `http://localhost:8000` | Base URL of the backend that serves `POST /ask` |
 
 **Note:** The backend `POST /ask` endpoint does not exist yet. Sending a message will fail into an error/Retry state by design — this is expected, not a bug. To wire up a real backend, set `VITE_API_URL` to point at it.
@@ -54,8 +61,8 @@ ChatPage (UI shell)
 
 - `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `Role`)
 - `src/lib/api.ts` — `askApi`: posts to `/ask`, throws on non-OK responses
-- `src/hooks/useChat.ts` — manages message list, streaming accumulation, error + partial state, retry
-- `src/pages/ChatPage.tsx` — renders the full chat UI using shadcn components
+- `src/hooks/use-chat.ts` — manages message list, streaming accumulation, error + partial state, retry
+- `src/components/chat-page.tsx` — renders the full chat UI using shadcn components
 
 ## Scope / Future State
 
