@@ -3,10 +3,10 @@
 // The main chat page: header + scrollable message list + composer + footer.
 // Consumes the useChat hook for all state; no sidebar or extra controls (Future State).
 
-import { useState } from "react"
-import { useChat } from "@/hooks/use-chat"
-import { Button } from "@/components/ui/button"
-import type { ChatMessage } from "@/lib/types"
+import { useState } from "react";
+import { useChat } from "@/hooks/use-chat";
+import { Button } from "@/components/ui/button";
+import type { ChatMessage } from "@/lib/types";
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -16,9 +16,7 @@ import type { ChatMessage } from "@/lib/types"
  */
 function ChatHeader() {
   return (
-    <header
-      className="flex h-14 shrink-0 items-center border-b border-border px-[18px]"
-    >
+    <header className="flex h-14 shrink-0 items-center border-b border-border px-[18px]">
       <div className="min-w-0">
         {/* Title: 14px/600, truncates */}
         <p
@@ -36,7 +34,7 @@ function ChatHeader() {
         </p>
       </div>
     </header>
-  )
+  );
 }
 
 /**
@@ -51,12 +49,16 @@ function EmptyState() {
         className="mb-4 flex items-center justify-center rounded-[14px] bg-accent border border-border"
         style={{ width: "48px", height: "48px" }}
       >
-        <span style={{ fontSize: "22px" }} aria-hidden="true">✦</span>
+        <span style={{ fontSize: "22px" }} aria-hidden="true">
+          ✦
+        </span>
       </div>
       <p className="mb-1 text-xl font-semibold">How can I help you today?</p>
-      <p className="text-muted-foreground text-sm">Ask a question about your ArXiv papers.</p>
+      <p className="text-muted-foreground text-sm">
+        Ask a question about your ArXiv papers.
+      </p>
     </div>
-  )
+  );
 }
 
 /**
@@ -79,7 +81,7 @@ function UserBubble({ content }: { content: string }) {
         {content}
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -95,7 +97,7 @@ function AssistantAvatar() {
     >
       <span style={{ fontSize: "14px" }}>✦</span>
     </div>
-  )
+  );
 }
 
 /**
@@ -106,10 +108,10 @@ function AssistantBubble({
   message,
   onRetry,
 }: {
-  message: ChatMessage
-  onRetry: () => void
+  message: ChatMessage;
+  onRetry: () => void;
 }) {
-  const isError = message.status === "error"
+  const isError = message.status === "error";
 
   return (
     <div className="flex items-start" style={{ gap: "11px" }}>
@@ -128,7 +130,8 @@ function AssistantBubble({
         }}
       >
         {/* Message content, or empty-content placeholder for streaming */}
-        {message.content || (isError ? null : <span className="opacity-40">…</span>)}
+        {message.content ||
+          (isError ? null : <span className="opacity-40">…</span>)}
 
         {/* Error state: inline message + Retry button */}
         {isError && (
@@ -143,17 +146,23 @@ function AssistantBubble({
         )}
       </div>
     </div>
-  )
+  );
 }
 
 /**
  * Renders a single chat turn, dispatching to UserBubble or AssistantBubble.
  */
-function ChatTurn({ message, onRetry }: { message: ChatMessage; onRetry: () => void }) {
+function ChatTurn({
+  message,
+  onRetry,
+}: {
+  message: ChatMessage;
+  onRetry: () => void;
+}) {
   if (message.role === "user") {
-    return <UserBubble content={message.content} />
+    return <UserBubble content={message.content} />;
   }
-  return <AssistantBubble message={message} onRetry={onRetry} />
+  return <AssistantBubble message={message} onRetry={onRetry} />;
 }
 
 /**
@@ -165,30 +174,30 @@ function Composer({
   onSend,
   isSending,
 }: {
-  onSend: (text: string) => void
-  isSending: boolean
+  onSend: (text: string) => void;
+  isSending: boolean;
 }) {
-  const [draft, setDraft] = useState("")
+  const [draft, setDraft] = useState("");
 
   // Submit the draft if it has non-whitespace content.
   function submit() {
-    const trimmed = draft.trim()
+    const trimmed = draft.trim();
     if (trimmed.length === 0) {
-      return
+      return;
     }
-    onSend(trimmed)
-    setDraft("")
+    onSend(trimmed);
+    setDraft("");
   }
 
   // Submit on Enter; allow Shift+Enter for newlines.
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault()
-      submit()
+      event.preventDefault();
+      submit();
     }
   }
 
-  const canSend = draft.trim().length > 0 && !isSending
+  const canSend = draft.trim().length > 0 && !isSending;
 
   return (
     <div
@@ -221,7 +230,7 @@ function Composer({
         </Button>
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -235,7 +244,7 @@ function ChatFooter() {
     >
       Demo · responses are simulated streams over a seeded corpus
     </p>
-  )
+  );
 }
 
 // ─── Page root ────────────────────────────────────────────────────────────────
@@ -246,8 +255,8 @@ function ChatFooter() {
  * Chat state comes entirely from useChat().
  */
 export default function ChatPage() {
-  const chat = useChat()
-  const hasMessages = chat.messages.length > 0
+  const chat = useChat();
+  const hasMessages = chat.messages.length > 0;
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
@@ -286,5 +295,5 @@ export default function ChatPage() {
         <ChatFooter />
       </div>
     </div>
-  )
+  );
 }
