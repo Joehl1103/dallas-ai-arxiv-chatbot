@@ -1,0 +1,14 @@
+{
+  "name": "dallas-ai-arxiv-chatbot",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Repo root — hosts cross-service integration tests. The frontend/ and backend/ packages are independent.",
+  "scripts": {
+    "test:integration": "vitest run --config test/integration/vitest.config.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "vitest": "^2.1.8"
+  }
+}
