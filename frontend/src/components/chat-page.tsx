@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { useChat } from "@/hooks/use-chat";
 import { Button } from "@/components/ui/button";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, Source } from "@/lib/types";
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -101,6 +101,48 @@ function AssistantAvatar() {
 }
 
 /**
+ * A single cited source: [n] title · section, with the snippet beneath.
+ * Presentational only — the citation number matches the [n] markers in the
+ * answer text.
+ */
+function SourceItem({ source }: { source: Source }) {
+  return (
+    <li className="border-t border-border pt-2">
+      {/* Citation line: [n] title · section */}
+      <p className="text-xs font-medium text-foreground">
+        [{source.n}] {source.title}
+        <span className="text-muted-foreground"> · {source.section}</span>
+      </p>
+      {/* The snippet text backing the citation */}
+      <p className="mt-1 text-xs text-muted-foreground">{source.text}</p>
+    </li>
+  );
+}
+
+/**
+ * The sources block shown beneath an assistant answer. Renders nothing when
+ * there are no sources, so it is safe to always include in the bubble.
+ */
+function Sources({ sources }: { sources?: Source[] }) {
+  if (!sources || sources.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="mb-1 text-xs font-semibold text-muted-foreground">
+        Sources
+      </p>
+      <ul className="flex flex-col gap-2">
+        {sources.map((source) => (
+          <SourceItem key={source.n} source={source} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
  * A single assistant bubble row: avatar left + card right.
  * Shows an inline error message and Retry button when status is "error".
  */
@@ -144,6 +186,9 @@ function AssistantBubble({
             </Button>
           </div>
         )}
+
+        {/* Cited sources, if any accompanied this answer */}
+        <Sources sources={message.sources} />
       </div>
     </div>
   );
@@ -242,7 +287,7 @@ function ChatFooter() {
       className="py-2 text-center text-muted-foreground"
       style={{ fontSize: "11px" }}
     >
-      Demo · responses are simulated streams over a seeded corpus
+      Demo · responses are generated over a seeded corpus
     </p>
   );
 }

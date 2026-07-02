@@ -47,6 +47,42 @@ describe("ChatPage", () => {
     expect(sendMessage).toHaveBeenCalledWith("what is RAG?");
   });
 
+  it("renders the sources beneath an assistant answer", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "what is DPR?", status: "done" },
+        {
+          id: "2",
+          role: "assistant",
+          content: "DPR uses dense embeddings. [1]",
+          status: "done",
+          sources: [
+            {
+              n: 1,
+              title: "Dense Passage Retrieval",
+              section: "Method",
+              text: "We encode passages with a dense encoder.",
+            },
+          ],
+        },
+      ],
+      isSending: false,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />);
+
+    // The source title, section, and snippet all appear in the UI. The
+    // citation line renders "[1] title · section" as sibling text nodes, so
+    // substring matchers are used rather than exact-string matches.
+    expect(screen.getByText(/Dense Passage Retrieval/)).toBeInTheDocument();
+    expect(screen.getByText(/Method/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/We encode passages with a dense encoder/),
+    ).toBeInTheDocument();
+  });
+
   it("shows a Retry button on an errored assistant message", async () => {
     const retryLast = vi.fn();
     vi.mocked(useChatModule.useChat).mockReturnValue({

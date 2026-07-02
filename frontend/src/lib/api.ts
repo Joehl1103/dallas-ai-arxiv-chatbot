@@ -1,18 +1,19 @@
-import type { AskRequest } from "./types";
+import type { AskRequest, AskResponse } from "./types";
 
-// Backend base URL. The /ask endpoint does not exist yet; set VITE_API_URL
-// to point at the real backend once it does.
+// Backend base URL. Points at the Express dev server, which serves
+// POST /api/chat on port 3001. Override with VITE_API_URL for other envs.
 export const API_BASE_URL: string =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+  import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 
-// Sends one chat turn to the backend. Throws on a non-OK response; network
-// errors propagate to the caller. Returns the raw Response so the caller can
-// read the streamed body.
+// Sends one chat turn to the backend and returns the parsed response body.
+// The backend returns a single buffered JSON object (not a stream), so we read
+// and parse it here. Throws on a non-OK response; network errors propagate to
+// the caller.
 export async function askApi(
   request: AskRequest,
   signal?: AbortSignal,
-): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}/ask`, {
+): Promise<AskResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -23,5 +24,6 @@ export async function askApi(
     throw new Error(`Backend responded with status ${response.status}`);
   }
 
-  return response;
+  const data: AskResponse = await response.json();
+  return data;
 }

@@ -44,24 +44,27 @@ Copy `.env.example` to `.env.local` and set the backend URL:
 cp .env.example .env.local
 ```
 
-| Variable       | Default                 | Description                                     |
-| -------------- | ----------------------- | ----------------------------------------------- |
-| `VITE_API_URL` | `http://localhost:8000` | Base URL of the backend that serves `POST /ask` |
+| Variable       | Default                 | Description                                          |
+| -------------- | ----------------------- | ---------------------------------------------------- |
+| `VITE_API_URL` | `http://localhost:3001` | Base URL of the backend that serves `POST /api/chat` |
 
-**Note:** The backend `POST /ask` endpoint does not exist yet. Sending a message will fail into an error/Retry state by design — this is expected, not a bug. To wire up a real backend, set `VITE_API_URL` to point at it.
+**Note:** With the backend running (see `backend/README.md`), sending a message
+posts to `POST /api/chat` and renders the returned answer plus its cited
+sources. If the backend is unreachable, the turn falls into an error/Retry
+state by design.
 
 ## Architecture
 
 ```
 ChatPage (UI shell)
-  └── useChat hook (message state + streaming send loop)
+  └── useChat hook (message state + send)
         └── askApi (single network seam)
-              └── fetch → ${VITE_API_URL}/ask
+              └── fetch → ${VITE_API_URL}/api/chat  →  parsed AskResponse JSON
 ```
 
-- `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `Role`)
-- `src/lib/api.ts` — `askApi`: posts to `/ask`, throws on non-OK responses
-- `src/hooks/use-chat.ts` — manages message list, streaming accumulation, error + partial state, retry
+- `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`)
+- `src/lib/api.ts` — `askApi`: posts to `/api/chat`, throws on non-OK responses, returns the parsed `AskResponse`
+- `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
 - `src/components/chat-page.tsx` — renders the full chat UI using shadcn components
 
 ## Scope / Future State

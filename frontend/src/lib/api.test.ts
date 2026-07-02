@@ -1,12 +1,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { askApi } from "./api";
-import type { AskRequest } from "./types";
+import type { AskRequest, AskResponse } from "./types";
 
 const sampleRequest: AskRequest = {
   query: "what is RAG?",
   history: [],
   user_id: "anon",
 };
+
+// A minimal well-formed backend response body, matching the mock the backend
+// returns from POST /api/chat.
+const sampleResponse: AskResponse = {
+  answer: "RAG retrieves then generates. [1]",
+  sources: [{ n: 1, title: "RAG", section: "Intro", text: "..." }],
+  usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+  trace_id: "mock-000",
+};
+
+// Build a Response whose JSON body is the given object.
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status: status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
 
 describe("askApi", () => {
   beforeEach(() => {
@@ -16,10 +33,9 @@ describe("askApi", () => {
     vi.unstubAllGlobals();
   });
 
-  it("POSTs the request body as JSON to the /ask endpoint", async () => {
-    const okResponse = new Response("ok", { status: 200 });
+  it("POSTs the request body as JSON to the /api/chat endpoint", async () => {
     const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValue(okResponse);
+    fetchMock.mockResolvedValue(jsonResponse(sampleResponse));
 
     await askApi(sampleRequest);
 
@@ -27,7 +43,7 @@ describe("askApi", () => {
     const callArgs = fetchMock.mock.calls[0];
     const calledUrl = callArgs[0] as string;
     const calledInit = callArgs[1] as RequestInit;
-    expect(calledUrl).toContain("/ask");
+    expect(calledUrl).toContain("/api/chat");
     expect(calledInit.method).toBe("POST");
     expect(calledInit.headers).toMatchObject({
       "Content-Type": "application/json",
@@ -38,9 +54,18 @@ describe("askApi", () => {
     });
   });
 
+  it("returns the parsed AskResponse JSON body", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(sampleResponse));
+
+    const result = await askApi(sampleRequest);
+
+    expect(result.answer).toBe(sampleResponse.answer);
+    expect(result.sources[0].title).toBe("RAG");
+    expect(result.trace_id).toBe("mock-000");
+  });
+
   it("throws when the response is not ok", async () => {
-    const errorResponse = new Response("nope", { status: 502 });
-    vi.mocked(fetch).mockResolvedValue(errorResponse);
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 502));
 
     await expect(askApi(sampleRequest)).rejects.toThrow();
   });

@@ -17,35 +17,6 @@ function makeMessage(
   };
 }
 
-// Read a streamed Response body, calling onToken for each decoded text chunk.
-async function readStream(
-  response: Response,
-  onToken: (text: string) => void,
-): Promise<void> {
-  const body = response.body;
-  if (!body) {
-    return;
-  }
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let done = false;
-  while (!done) {
-    const result = await reader.read();
-    done = result.done;
-    if (result.value) {
-      const text = decoder.decode(result.value, { stream: true });
-      onToken(text);
-    }
-  }
-  // Flush any bytes the decoder buffered across chunk boundaries.
-  // A multi-byte UTF-8 character split over two chunks would be lost
-  // without this final decode() call (called with no arguments = flush mode).
-  const trailing = decoder.decode();
-  if (trailing) {
-    onToken(trailing);
-  }
-}
-
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -67,7 +38,9 @@ export function useChat() {
   );
 
   // Core send routine, parameterized by the history to send and the
-  // assistant message id to stream into.
+  // assistant message id to write the answer into. The backend returns one
+  // buffered JSON object, so we await the whole response and patch the answer
+  // text + sources in a single update.
   const runSend = useCallback(
     async (query: string, history: ChatMessage[], assistantId: string) => {
       setIsSending(true);
@@ -78,15 +51,11 @@ export function useChat() {
       };
       try {
         const response = await askApi(request);
-        let accumulated = "";
-        await readStream(response, (text) => {
-          accumulated = accumulated + text;
-          patchMessage(assistantId, {
-            content: accumulated,
-            status: "streaming",
-          });
+        patchMessage(assistantId, {
+          content: response.answer,
+          sources: response.sources,
+          status: "done",
         });
-        patchMessage(assistantId, { status: "done" });
       } catch {
         patchMessage(assistantId, { status: "error" });
       } finally {
@@ -103,7 +72,7 @@ export function useChat() {
         return;
       }
       const userMessage = makeMessage("user", trimmed, "done");
-      const assistantMessage = makeMessage("assistant", "", "streaming");
+      const assistantMessage = makeMessage("assistant", "", "pending");
       const historyToSend = [...messages, userMessage];
       setMessages((current) => [...current, userMessage, assistantMessage]);
       await runSend(trimmed, historyToSend, assistantMessage.id);
@@ -129,7 +98,12 @@ export function useChat() {
     if (!assistantMessage) {
       return;
     }
-    patchMessage(assistantMessage.id, { content: "", status: "streaming" });
+    // Reset the failed reply back to a pending state before re-sending.
+    patchMessage(assistantMessage.id, {
+      content: "",
+      status: "pending",
+      sources: undefined,
+    });
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);
 
