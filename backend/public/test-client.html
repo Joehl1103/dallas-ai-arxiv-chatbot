@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ArXiv Chat — Backend Test Client</title>
+    <style>
+      /* Loosely matches the frontend design doc's dark theme (#09090b).
+         This is a throwaway test harness, not production styling. */
+      body {
+        background: #09090b;
+        color: #e4e4e7;
+        font-family: system-ui, sans-serif;
+        max-width: 640px;
+        margin: 40px auto;
+        padding: 0 16px;
+      }
+      h1 { font-size: 18px; font-weight: 600; }
+      form { display: flex; gap: 8px; margin: 16px 0; }
+      input {
+        flex: 1;
+        padding: 10px;
+        background: #18181b;
+        border: 1px solid #27272a;
+        border-radius: 8px;
+        color: #e4e4e7;
+      }
+      button {
+        padding: 10px 16px;
+        background: #6366f1;
+        border: none;
+        border-radius: 8px;
+        color: white;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      .answer { margin-top: 16px; line-height: 1.6; }
+      .sources { margin-top: 16px; font-size: 14px; }
+      .source {
+        background: #18181b;
+        border: 1px solid #27272a;
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 8px;
+      }
+      .error { color: #f87171; margin-top: 16px; }
+      .loading { color: #a1a1aa; margin-top: 16px; }
+    </style>
+  </head>
+  <body>
+    <h1>ArXiv Chat — Backend Test Client</h1>
+    <form id="chat-form">
+      <input id="query" type="text" placeholder="Ask something..." autocomplete="off" />
+      <button id="submit" type="submit">Send</button>
+    </form>
+    <div id="output"></div>
+
+    <script>
+      // The backend base URL. Matches the listener entry's default port.
+      const API_BASE_URL = "http://localhost:3001"
+
+      const form = document.getElementById("chat-form")
+      const queryInput = document.getElementById("query")
+      const submitButton = document.getElementById("submit")
+      const output = document.getElementById("output")
+
+      // Renders the loading state while the request is in flight.
+      function showLoading() {
+        output.innerHTML = '<div class="loading">Loading...</div>'
+      }
+
+      // Renders an error message when the request fails.
+      function showError(message) {
+        output.innerHTML = '<div class="error">Error: ' + message + "</div>"
+      }
+
+      // Renders the answer text and the list of sources.
+      function showResponse(data) {
+        let html = '<div class="answer">' + data.answer + "</div>"
+        html += '<div class="sources">'
+        for (const source of data.sources) {
+          html +=
+            '<div class="source">[' +
+            source.n +
+            "] <strong>" +
+            source.title +
+            "</strong> — " +
+            source.section +
+            "<br>" +
+            source.text +
+            "</div>"
+        }
+        html += "</div>"
+        output.innerHTML = html
+      }
+
+      // Sends the query to the backend and renders the result.
+      async function sendQuery(query) {
+        showLoading()
+        submitButton.disabled = true
+
+        try {
+          const response = await fetch(API_BASE_URL + "/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: query }),
+          })
+
+          if (!response.ok) {
+            throw new Error("Backend responded with status " + response.status)
+          }
+
+          const data = await response.json()
+          showResponse(data)
+        } catch (err) {
+          showError(err.message)
+        } finally {
+          submitButton.disabled = false
+        }
+      }
+
+      // Wire up the form. Empty/whitespace input is ignored.
+      form.addEventListener("submit", function onSubmit(event) {
+        event.preventDefault()
+        const query = queryInput.value.trim()
+        if (query.length === 0) {
+          return
+        }
+        sendQuery(query)
+      })
+    </script>
+  </body>
+</html>
