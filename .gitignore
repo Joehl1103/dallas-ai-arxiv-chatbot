@@ -54,3 +54,5 @@ Thumbs.db
 node_modules
 backend/node_modules
 .worktrees
+
+.DS_Store
