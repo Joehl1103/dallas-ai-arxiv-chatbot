@@ -1,0 +1,214 @@
+import time
+
+from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Request
+
+from app.agents.qa import AskResult, answer_question, answer_question_sentence_window
+from app.agents.summarizer import PaperSummary, summarize_paper
+from app.evaluation.compare import CompareEvalResult, run_method_comparison
+from app.evaluation.questions import load_eval_questions
+from app.ingest.pipeline import ingest_arxiv_ids
+from app.ingest.pipeline_sentence_window import ingest_arxiv_ids_sentence_window
+from app.metrics import record_cache, record_request, snapshot
+from app.settings import get_settings
+from app.system_metrics import get_gpu_metrics, get_system_metrics
+
+app = FastAPI(title="ArXivRAG Backend")
+
+
+@app.middleware("http")
+async def _metrics_middleware(request: Request, call_next):
+    """Time every request and record count/latency/error into the metrics collector."""
+    start = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        latency_ms = (time.perf_counter() - start) * 1000.0
+        record_request(request.url.path, latency_ms, is_error=status_code >= 500)
+DEFAULT_ARXIV_IDS = [
+    "2004.04906",
+    "2002.08909",
+    "2005.11401",
+    "2007.01282",
+    "2310.11511",
+]
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    """Service health + active model settings."""
+    settings = get_settings()
+    return {
+        "status": "ok",
+        "llm_provider": settings.llm_provider,
+        "llm_model": settings.llm_model,
+        "embed_model": settings.embed_model,
+    }
+
+
+class IngestRequest(BaseModel):
+    arxiv_ids: list[str] | None = Field(
+        default=None,
+        description="Optional custom arXiv IDs to ingest",
+    )
+    force: bool = Field(
+        default=False,
+        description="Re-index even if a paper is already present",
+    )
+
+
+@app.post("/ingest")
+def ingest(request: IngestRequest | None = None) -> dict[str, object]:
+    """
+    Method A ingestion endpoint (idempotent: already-indexed papers are skipped).
+
+    Input body (optional):
+        {"arxiv_ids": ["2004.04906", "2005.11401"], "force": false}
+    Output:
+        {"requested": [...], "indexed": [...], "skipped_already_indexed": [...],
+         "papers_loaded": ..., "total_sections": ..., "total_chunks": ..., "vector_size": ...}
+    """
+    arxiv_ids = DEFAULT_ARXIV_IDS
+    force = False
+    if request:
+        if request.arxiv_ids:
+            arxiv_ids = request.arxiv_ids
+        force = request.force
+    return ingest_arxiv_ids(arxiv_ids, force=force)
+
+
+class AskRequest(BaseModel):
+    query: str = Field(min_length=1, description="User question")
+    k: int = Field(default=5, ge=1, le=20, description="Number of retrieved chunks")
+    arxiv_id: str | None = Field(
+        default=None,
+        description="Optional filter to restrict retrieval to one paper",
+    )
+
+
+@app.post("/ask", response_model=AskResult)
+def ask(request: AskRequest) -> AskResult:
+    """
+    Method A ask endpoint.
+
+    Example request:
+        {"query":"What problem does this paper solve?","k":5,"arxiv_id":"2004.04906"}
+    """
+    return answer_question(query=request.query, k=request.k, arxiv_id=request.arxiv_id)
+
+
+@app.post("/ingest/sentence-window")
+def ingest_sentence_window(request: IngestRequest | None = None) -> dict[str, object]:
+    """
+    Method B ingestion: sentence-level indexing with expanded window context.
+
+    Example request:
+        {"arxiv_ids": ["2004.04906"], "force": false}
+    """
+    arxiv_ids = DEFAULT_ARXIV_IDS
+    force = False
+    if request:
+        if request.arxiv_ids:
+            arxiv_ids = request.arxiv_ids
+        force = request.force
+    return ingest_arxiv_ids_sentence_window(arxiv_ids, force=force)
+
+
+@app.post("/ask/sentence-window", response_model=AskResult)
+def ask_sentence_window(request: AskRequest) -> AskResult:
+    """Method B ask endpoint (sentence-window retrieval)."""
+    return answer_question_sentence_window(
+        query=request.query,
+        k=request.k,
+        arxiv_id=request.arxiv_id,
+    )
+
+
+class CompareEvalRequest(BaseModel):
+    arxiv_id: str = Field(default="2004.04906", min_length=1)
+    k: int = Field(default=5, ge=1, le=20)
+    question_ids: list[str] | None = Field(
+        default=None,
+        description="Optional subset such as ['Q1','Q2']; defaults to Q1-Q10",
+    )
+    max_questions: int = Field(default=10, ge=1, le=20)
+    cost_per_1k_tokens_usd: float = Field(
+        default=0.0,
+        description="Token cost for display; 0 for local Ollama",
+    )
+
+
+@app.post("/evaluate/compare", response_model=CompareEvalResult)
+def evaluate_compare(request: CompareEvalRequest) -> CompareEvalResult:
+    """
+    Run Method A (Naive RAG) vs Method B (Sentence-window) on the same questions.
+
+    Returns a leaderboard with avg latency, total tokens, and LLM-judge scores:
+    groundedness, context relevance, answer relevance (0-1 scale).
+    """
+    questions = load_eval_questions(
+        question_ids=request.question_ids,
+        max_questions=request.max_questions,
+    )
+    if not questions:
+        raise HTTPException(status_code=400, detail="No evaluation questions found.")
+    return run_method_comparison(
+        questions=questions,
+        arxiv_id=request.arxiv_id,
+        k=request.k,
+        cost_per_1k_tokens_usd=request.cost_per_1k_tokens_usd,
+    )
+
+
+class SummaryRequest(BaseModel):
+    arxiv_id: str = Field(min_length=1, description="arXiv ID of an already-ingested paper")
+    k: int = Field(default=4, ge=1, le=20, description="Chunks retrieved per summary field")
+    force_refresh: bool = Field(
+        default=False,
+        description="Recompute and overwrite the stored summary",
+    )
+
+
+@app.post("/summary", response_model=PaperSummary)
+def summary(request: SummaryRequest) -> PaperSummary:
+    """
+    Structured 5-field summary for one ingested paper (served from the store on repeat).
+
+    Example request:
+        {"arxiv_id": "2004.04906", "k": 4, "force_refresh": false}
+
+    Returns datasets_used, baselines_compared, main_result, method_summary,
+    limitations - each grounded and cited, plus `cached` (true if served from the
+    store). 404 if the paper is not indexed.
+    """
+    result = summarize_paper(
+        arxiv_id=request.arxiv_id,
+        k=request.k,
+        force_refresh=request.force_refresh,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"arxiv_id {request.arxiv_id} is not indexed. Ingest it first.",
+        )
+    record_cache(hit=result.cached)
+    return result
+
+
+@app.get("/analytics/usage")
+def analytics_usage() -> dict:
+    """
+    Admin/ops view: request metrics (counts, latency p50/p95, cache-hit rate) plus a
+    live snapshot of host CPU/RAM and GPU utilization/memory.
+
+    Note: request metrics are cumulative since server start (in-memory, reset on restart).
+    GPU/system blocks report {"available": false, ...} if psutil/nvidia-smi are absent.
+    """
+    return {
+        "requests": snapshot(),
+        "system": get_system_metrics(),
+        "gpu": get_gpu_metrics(),
+    }

@@ -1,0 +1,150 @@
+import atexit
+from functools import lru_cache
+
+from qdrant_client import QdrantClient
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
+    PointStruct,
+    ScoredPoint,
+    VectorParams,
+)
+
+COLLECTION_NAME = "papers"
+COLLECTION_SENTENCE_WINDOW = "papers_sentence_window"
+VECTOR_DB_PATH = "./qdrant_data"
+
+
+@lru_cache(maxsize=1)
+def get_qdrant_client() -> QdrantClient:
+    return QdrantClient(path=VECTOR_DB_PATH)
+
+
+def ensure_collection(vector_size: int, collection_name: str = COLLECTION_NAME) -> None:
+    if vector_size <= 0:
+        raise ValueError("Vector size must be a positive integer.")
+
+    client = get_qdrant_client()
+    if client.collection_exists(collection_name):
+        return
+
+    client.create_collection(
+        collection_name=collection_name,
+        vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
+    )
+
+
+def list_indexed_arxiv_ids(collection_name: str = COLLECTION_NAME) -> list[str]:
+    """
+    Return the distinct arxiv_ids currently indexed in the papers collection.
+
+    Walks the collection in pages (scroll) and collects unique arxiv_id values.
+
+    Example:
+        list_indexed_arxiv_ids()  # -> ["2004.04906", "2005.11401"]
+    """
+    client = get_qdrant_client()
+    if not client.collection_exists(collection_name):
+        return []
+
+    ids: set[str] = set()
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=collection_name,
+            limit=256,
+            with_payload=["arxiv_id"],
+            with_vectors=False,
+            offset=offset,
+        )
+        for point in points:
+            arxiv_id = (point.payload or {}).get("arxiv_id")
+            if arxiv_id:
+                ids.add(str(arxiv_id))
+        if offset is None:
+            break
+    return sorted(ids)
+
+
+def paper_exists(arxiv_id: str, collection_name: str = COLLECTION_NAME) -> bool:
+    """
+    Return True if at least one chunk for this arxiv_id is already indexed.
+
+    Used to make ingestion idempotent: if a paper is already on the shelf, we can
+    skip the expensive download/chunk/embed work.
+
+    Example:
+        if paper_exists("2004.04906"):
+            ...  # skip re-indexing
+    """
+    client = get_qdrant_client()
+    if not client.collection_exists(collection_name):
+        return False
+
+    points, _ = client.scroll(
+        collection_name=collection_name,
+        scroll_filter=Filter(
+            must=[FieldCondition(key="arxiv_id", match=MatchValue(value=arxiv_id))]
+        ),
+        limit=1,
+        with_payload=False,
+        with_vectors=False,
+    )
+    return len(points) > 0
+
+
+def upsert_chunks(points: list[PointStruct], collection_name: str = COLLECTION_NAME) -> int:
+    if not points:
+        return 0
+
+    client = get_qdrant_client()
+    client.upsert(collection_name=collection_name, points=points)
+    return len(points)
+
+
+def search_chunks(
+    query_vector: list[float],
+    limit: int,
+    arxiv_id: str | None = None,
+    collection_name: str = COLLECTION_NAME,
+) -> list[ScoredPoint]:
+    if not query_vector:
+        return []
+    if limit <= 0:
+        return []
+
+    query_filter: Filter | None = None
+    if arxiv_id:
+        query_filter = Filter(
+            must=[
+                FieldCondition(
+                    key="arxiv_id",
+                    match=MatchValue(value=arxiv_id),
+                )
+            ]
+        )
+
+    client = get_qdrant_client()
+    response = client.query_points(
+        collection_name=collection_name,
+        query=query_vector,
+        query_filter=query_filter,
+        limit=limit,
+        with_payload=True,
+        with_vectors=False,
+    )
+    return list(response.points)
+
+
+def _close_cached_client() -> None:
+    try:
+        client = get_qdrant_client()
+        client.close()
+    except Exception:
+        # Ignore shutdown-time cleanup errors.
+        return
+
+
+atexit.register(_close_cached_client)
