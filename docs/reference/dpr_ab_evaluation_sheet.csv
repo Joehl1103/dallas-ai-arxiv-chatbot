@@ -1,0 +1,226 @@
+qid,difficulty,question,method,answer_summary,citations,gold_evidence_location,correctness_0_2,grounding_0_2,completeness_0_2,total_0_6,notes
+Q1,Simple,What problem does the paper define in the introduction?,A,"The paper defines the problem of performance degradation observed when reducing open-domain QA to machine reading, indicating the need for improving retrieval [5]. Specifically, it points out that while a simplified two-stage framework involving context retriever and machine reader can be reasonable, there is often a significant performance drop, highlighting the importance of enhancing the retrieval stage.","[1] 4 Experimental Setup (score=0.526, rep=raw); [2] Appendix C Qualitative Analysis (score=0.516, rep=raw); [3] 4 Experimental Setup (score=0.501, rep=raw); [4] References (score=0.499, rep=raw); [5] 1 Introduction (score=0.495, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q1,Simple,What problem does the paper define in the introduction?,B,"At runtime, DPR uses a different encoder EQ(·) to map the input question into a d-dimensional vector (in this case, d=768). Then it retrieves k passages whose vectors are closest to the question vector. The similarity between the question and passage is defined as the dot product of their vectors:
+
+sim(q, p) = EQ(q)⊤EP(p)
+
+While more complex models exist for measuring similarity, DPR uses inner product search (equivalent to cosine similarity or L2 distance in transformed space), which can be precomputed efficiently. For encoding, they use two independent BERT base uncased networks and take the [CLS] token representation as output.
+
+During inference, the passage encoder EP is applied to all passages offline and indexed using FAISS. Given a question at runtime, its embedding vq = EQ(q) is derived and the top k passages with embeddings closest to vq are retrieved.
+
+For training, DPR treats this as a metric learning problem, optimizing the loss function based on negative log likelihood of the positive passage:
+
+L(qi, p+ i , p− i,1, ..., p− i,n) = -log esim(qi,p+ i ) / (esim(qi,p+ i ) + Σj=1 to n esim(qi,p− i,j))
+
+They considered three types of negative passages: random, BM25, and gold. Their best model used gold passages from the same mini-batch with one BM25 negative passage.
+
+The use of in-batch negatives allows efficient computation by reusing similarity scores across questions and passages within a batch, effectively training on B² question/passage pairs per batch.","[1] Page 9 (score=0.560, rep=keyword_hint); [2] Page 13 (score=0.557, rep=summary_sentences); [3] Page 10 (score=0.549, rep=keyword_hint); [4] Page 11 (score=0.539, rep=keyword_hint); [5] Page 3 (score=0.539, rep=keyword_hint)",,,,,,Auto-run 2026-06-26T17:43:44
+Q2,Simple,What does DPR stand for?,A,"Based on the context provided [2], DPR stands for Dense Passage Retriever. This term refers to a method used for retrieving passages that contain answers to questions in open-domain question answering systems.","[1] 5.3 Qualitative Analysis (score=0.632, rep=raw); [2] 4 Experimental Setup (score=0.610, rep=raw); [3] Appendix C Qualitative Analysis (score=0.578, rep=raw); [4] 5.4 Run-time Efficiency (score=0.560, rep=raw); [5] 5 Experiments: Passage Retrieval (score=0.552, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q2,Simple,What does DPR stand for?,B,"Based on the references provided in the paper ""Dense Passage Retrieval for Open-Domain Question Answering"" by Vladimir Karpukhin et al., several key studies and papers are relevant to understanding dense passage retrieval methods:
+
+1. Yixin Nie, Songhe Wang, and Mohit Bansal's work ""Revealing the importance of semantic retrieval for machine reading at scale"" (2019) explores how effective semantic retrieval is for large-scale machine reading tasks.
+
+2. Rodrigo Nogueira and Kyunghyun Cho's ""Passage re-ranking with BERT"" (2019) demonstrates how pre-trained language models like BERT can be used to rank passages, which aligns closely with the dense passage retrieval approach discussed in the paper.
+
+3. Pranav Rajpurkar et al.'s SQuAD dataset (2016) is a key benchmark for machine reading comprehension tasks that likely influenced the development of dense passage retrieval methods.
+
+4. Adam Roberts, Colin Raffel, and Noam Shazeer's ""How much knowledge can you pack into the parameters of a language model?"" (2020) explores the capabilities of pre-trained models like BERT, which are central to many dense passage retrieval systems.
+
+5. Stephen Robertson and Hugo Zaragoza's chapter on the probabilistic relevance framework and BM25 (2009) provides foundational context for understanding how ranking algorithms work in information retrieval, which is relevant even though it predates the dense retrieval approach discussed.
+
+6. Anshumali Shrivastava and Ping Li's work on Asymmetric LSH (ALSH) for sublinear time maximum inner product search (MIPS) (2014) provides a technique that could be applied in dense passage retrieval systems to improve efficiency.
+
+7. The references also include works specifically addressing question answering, such as the R^3 system by Shuohang Wang et al., which combines a ranker and reader for open-domain QA, and the BERTserini end-to-end model by Wei Yang et al.
+
+8. Lee Xiong's work on approximate nearest neighbor negative contrastive learning for dense text","[1] Page 7 (score=0.601, rep=summary_sentences); [2] Page 5 (score=0.516, rep=summary_sentences); [3] Page 12 (score=0.509, rep=raw_page); [4] Page 3 (score=0.493, rep=keyword_hint); [5] Page 11 (score=0.484, rep=keyword_hint)",,,,,,Auto-run 2026-06-26T17:43:44
+Q3,Simple,Which QA benchmarks are used for evaluation?,A,"The QA benchmarks used for evaluation are the Natural Questions (NQ) [1], TriviaQA [1], WebQuestions (WQ) [1], CuratedTREC (TREC) [1], and SQuAD v1.1 [1]. These datasets were chosen to cover a variety of question types and domains, ensuring a comprehensive evaluation of the models' performance in open-domain QA tasks.
+
+Key references:
+[1] title=Dense Passage Retrieval for Open-Domain Question Answering; arxiv_id=2004.04906; section=4.2 Question Answering Datasets; chunk_index=0","[1] 4.2 Question Answering Datasets (score=0.633, rep=raw); [2] 4.2 Question Answering Datasets (score=0.620, rep=raw); [3] 4 Experimental Setup (score=0.619, rep=raw); [4] 6.2 Results (score=0.610, rep=raw); [5] 6 Experiments: Question Answering (score=0.605, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q3,Simple,Which QA benchmarks are used for evaluation?,B,"Here's an answer based on the provided sections of the paper:
+
+The key finding in this work is that dense passage retrieval can outperform and potentially replace traditional sparse retrieval in open-domain question answering systems. Specifically:
+
+1. The authors show that a simple dual-encoder approach for dense retrieval, called Dense Passage Retrieval (DPR), can achieve strong performance on multiple QA benchmarks.
+
+2. They demonstrate that DPR can outperform BM25 (a popular sparse retrieval method) and other existing approaches in terms of retrieval accuracy.
+
+3. When integrated into an end-to-end QA system, DPR leads to new state-of-the-art results on several open-domain QA datasets compared to using BM25 + reader pipelines.
+
+4. The authors also show that even when using a ""distant supervision"" setting where the model is trained with positive passages containing answers rather than gold contexts, DPR still performs well and can match or exceed BM25.
+
+5. Qualitative analysis shows that while BM25 may be more keyword-sensitive, DPR excels at capturing semantic relationships which allows it to retrieve relevant passages in some cases where BM25 fails due to lack of exact word matches.
+
+6. The paper provides insights into the strengths and limitations of dense vs sparse retrieval approaches for QA tasks.
+
+In summary, this work establishes dense passage retrieval as a powerful new tool that can significantly improve open-domain QA systems when integrated properly.","[1] Page 2 (score=0.631, rep=summary_sentences); [2] Page 7 (score=0.609, rep=raw_page); [3] Page 8 (score=0.607, rep=summary_sentences); [4] Page 9 (score=0.580, rep=summary_sentences); [5] Page 12 (score=0.575, rep=summary_sentences)",,,,,,Auto-run 2026-06-26T17:43:44
+Q4,Intermediate,"How is DPR trained (positive/negative passages), and why does that matter?",A,"The Dense Passage Retrieval (DPR) model, as described in [1], is primarily trained using passages that best match the gold context from the original datasets. Specifically, when questions and answers are available, the top passage containing the answer is used as a positive example through BM25 ranking with Lucene-BM25. This approach contrasts with distant supervision settings where passages containing answers are also considered positives [1].
+
+It's noted that using passages that contain answers (distant supervision) as positive examples does not significantly degrade performance compared to the original setting, at least for Natural Questions (NQ). Table 5 in the paper demonstrates this by showing minimal differences in retrieval accuracy between the two settings. This finding is important because some QA datasets might only provide questions and answers without access to full context passages [1].
+
+The training process also involves selecting negative passages, which are not directly provided here but can be inferred from other sections of the paper [5]. These negatives play a crucial role in distinguishing correct (positive) passages from incorrect ones.
+
+In summary, DPR is trained using positive/negative pairs where positives often come from the top-ranked BM25 passage containing answers or gold contexts. This approach matters because it affects model performance and generalization capabilities across different datasets and tasks [1].","[1] Appendix A Distant Supervision (score=0.748, rep=raw); [2] 4 Experimental Setup (score=0.720, rep=raw); [3] 5.4 Run-time Efficiency (score=0.693, rep=raw); [4] 7 Related Work (score=0.689, rep=raw); [5] 5.2 Ablation Study on Model Training (score=0.685, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q4,Intermediate,"How is DPR trained (positive/negative passages), and why does that matter?",B,"The main result regarding cross-dataset generalization is that the Dense Passage Retriever (DPR) performs well when applied to datasets it wasn't specifically trained on. Specifically:
+
+1. DPR was primarily trained on Natural Questions only, but tested on smaller WebQuestions and TREC datasets.
+
+2. In top-20 retrieval accuracy:
+   - For WebQuestions: DPR performed at 69.9% compared to the best fine-tuned model's 75.0%
+   - For TREC: DPR performed at 86.3% compared to the best fine-tuned model's 89.1%
+
+3. In top-100 retrieval accuracy:
+   - For WebQuestions: DPR performed at 74.7% compared to the best fine-tuned model's 82.3%
+   - For TREC: DPR performed at 84.4% compared to the best fine-tuned model's 86.9%
+
+4. Despite this modest degradation, DPR still outperformed the BM25 baseline by a significant margin.
+
+The authors conclude that DPR has good cross-dataset generalization capabilities, allowing it to perform well on different datasets without extensive additional fine-tuning beyond its initial training.","[1] Page 12 (score=0.730, rep=summary_sentences); [2] Page 7 (score=0.668, rep=summary_sentences); [3] Page 4 (score=0.659, rep=summary_sentences); [4] Page 6 (score=0.650, rep=raw_page); [5] Page 5 (score=0.636, rep=summary_sentences)",,,,,,Auto-run 2026-06-26T17:43:44
+Q5,Intermediate,"What are the two encoders in DPR, and what does each encode?",A,"The provided context does not contain specific information about the two encoders in DPR and what each encodes. The details given focus on comparisons between DPR and term-matching methods like BM25, the training datasets used for DPR, and the performance of DPR in retrieval accuracy. Therefore, I cannot provide a claim regarding the two encoders based solely on the provided context.
+
+For more detailed information about the architecture of DPR and its encoders, additional sections or references from the paper would be needed.","[1] 4 Experimental Setup (score=0.680, rep=raw); [2] 5.3 Qualitative Analysis (score=0.667, rep=raw); [3] 5 Experiments: Passage Retrieval (score=0.650, rep=raw); [4] 5.4 Run-time Efficiency (score=0.639, rep=raw); [5] Appendix C Qualitative Analysis (score=0.635, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q5,Intermediate,"What are the two encoders in DPR, and what does each encode?",B,"The study presents several qualitative and quantitative comparisons between their Dense Passage Retriever (DPR) and other methods like BM25:
+
+1. **Performance Comparison**:
+   - Table 5 shows that DPR outperforms BM25 in retrieval accuracy when trained using the original setting, but there is a slight degradation when using distant supervision.
+   - In Table 6, various similarity functions and loss functions are compared:
+     - Dot product (DP) and NLL show strong performance: Top-1 44.9%, Top-5 66.8%, etc.
+     - Triplet Loss also performs well: Top-20 77.2%, Top-100 84.5%
+   - Euclidean distance (L2) and its triplet loss variant show lower performance.
+
+2. **Qualitative Analysis**:
+   - BM25 is sensitive to keywords but may miss semantic relationships.
+   - DPR excels in capturing semantic meaning but might struggle with rare phrases that are crucial for the answer.
+
+3. **Distant Supervision Experimentation**:
+   - When using passages containing answers as positives, the performance of DPR decreases slightly compared to when it uses gold contexts directly.
+
+4. **Joint Training of Retriever and Reader**:
+   - The passage encoder is fixed while allowing only the question encoder to be trained.
+   - Efficient retrieval using HNSW-based FAISS index for low-latency.
+   - Large batch size (16) allows 1,600 passages per question for retriever loss calculation.
+
+Overall, DPR demonstrates significant improvements over BM25 in open-domain QA tasks, especially when leveraging semantic representations effectively.","[1] Page 3 (score=0.648, rep=summary_sentences); [2] Page 7 (score=0.637, rep=summary_sentences); [3] Page 10 (score=0.601, rep=summary_sentences); [4] Page 2 (score=0.601, rep=keyword_hint); [5] Page 12 (score=0.589, rep=raw_page)",,,,,,Auto-run 2026-06-26T17:43:44
+Q6,Intermediate,Where in the results does DPR outperform BM25 (task/table and metric direction)?,A,"Based on the provided context, DPR outperforms BM25 in terms of qualitative analysis as described in section 5.3 Qualitative Analysis [1] and Appendix C [2]. Specifically:
+
+- In Table 7 (Appendix C) [2], DPR is shown to retrieve more relevant passages by capturing semantic relationships rather than relying on highly selective keywords, while BM25 may miss such nuances. For example, when the keyword ""England"" appears multiple times but the correct answer involves ""body of water,"" DPR retrieves the right passage.
+
+However, specific table or metric direction where DPR outperforms BM25 is not explicitly stated in the given context for quantitative results. The closest relevant information can be found in Section 5 Experiments: Passage Retrieval [3], which states that ""With the exception of SQuAD, DPR performs consistently better than BM25 on all datasets."" This suggests that overall, DPR outperforms BM25 across multiple metrics and datasets without specifying a single table or metric direction where this occurs.","[1] 5.3 Qualitative Analysis (score=0.786, rep=raw); [2] Appendix C Qualitative Analysis (score=0.778, rep=raw); [3] 5 Experiments: Passage Retrieval (score=0.725, rep=raw); [4] 4.2 Question Answering Datasets (score=0.725, rep=raw); [5] 5 Experiments: Passage Retrieval (score=0.698, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q6,Intermediate,Where in the results does DPR outperform BM25 (task/table and metric direction)?,B,"Based on the information provided in the paper:
+
+The key findings regarding sample efficiency and training are:
+
+1. A dense passage retriever trained using only 1,000 examples already outperforms BM25.
+
+2. Adding more training examples (up to 59k) consistently improves retrieval accuracy.
+
+3. In-batch negative training significantly improves results compared to standard training schemes.
+
+4. Using additional ""hard"" BM25 negatives as in-batch negatives further boosts performance.
+
+5. Switching to distantly-supervised passages has only a small impact on top-k accuracy (-1 point).
+
+6. Euclidean L2 distance performs comparably to dot product as similarity measure.
+
+7. Triplet loss does not significantly affect the results compared to negative log-likelihood.
+
+8. DPR generalizes well across different datasets, with only 3-5 point degradation in retrieval accuracy when applied to smaller datasets without additional fine-tuning.
+
+Overall, these results suggest that dense passage retrieval can be trained efficiently from a small number of examples, and that techniques like in-batch negative sampling further improve performance while maintaining cross-dataset generalization.","[1] Page 7 (score=0.748, rep=summary_sentences); [2] Page 5 (score=0.699, rep=summary_sentences); [3] Page 12 (score=0.683, rep=raw_page); [4] Page 8 (score=0.646, rep=raw_page); [5] Page 6 (score=0.593, rep=summary_sentences)",,,,,,Auto-run 2026-06-26T17:43:44
+Q7,Advanced,Find one experiment that explains why DPR gains happen (not just final score). What evidence is provided?,A,"The provided context does not explicitly contain an experiment explaining why Dense Passage Retrieval (DPR) gains happen in detail, beyond reporting final scores or top-20/top-100 retrieval accuracy. However, [4] discusses an ablation study that provides some insight into model performance across different datasets and training configurations.
+
+Specifically, Section 5.2 of the paper reports on a cross-dataset generalization experiment where DPR is trained solely on Natural Questions but then tested on WebQuestions and CuratedTREC. The results show that ""DPR generalizes well, with 3-5 points loss from the best performing fine-tuned model in top-20 retrieval accuracy (69.9/86.3 vs. 75.0/89.1 for WebQuestions and TREC, respectively), while still greatly outperforming the BM25 baseline (55.0/70.9)."" [4]
+
+This evidence suggests that DPR has robust performance even when applied to a different dataset without additional fine-tuning, indicating potential gains due to effective training mechanisms in handling diverse data.
+
+Unfortunately, this section does not deeply explain why these gains occur; it merely reports the observed performance across datasets. The paper might include more detailed insights into model behavior and learning dynamics in its main text or supplementary materials, but such information is not provided in the given context [4].","[1] 4 Experimental Setup (score=0.622, rep=raw); [2] 7 Related Work (score=0.621, rep=raw); [3] 4.2 Question Answering Datasets (score=0.617, rep=raw); [4] 5.2 Ablation Study on Model Training (score=0.614, rep=raw); [5] Appendix A Distant Supervision (score=0.612, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q7,Advanced,Find one experiment that explains why DPR gains happen (not just final score). What evidence is provided?,B,"Based on the references provided in the paper, here are some key works related to dense passage retrieval for open-domain question answering:
+
+- BERT (Devlin et al., 2019) - Pre-trained bidirectional language model that serves as a foundation for DPR.
+
+- REALM (Guu et al., 2020) - Retrieves relevant passages and uses them to pre-train a language model. 
+
+- ColBERT (Khattab and Zaharia, 2020) - Uses contextualized embeddings and late interaction with BERT for efficient passage retrieval.
+
+- TriviaQA dataset (Joshi et al., 2017) - Large scale benchmark dataset used to evaluate open-domain question answering systems.
+
+- Natural Questions dataset (Kwiatkowski et al., 2019) - Benchmark dataset for weakly supervised open-domain QA research.
+
+- Latent retrieval approaches (Lee et al., 2019) - Used as a baseline in DPR, which directly retrieves relevant passages rather than generating answers from scratch.
+
+- Siamese networks (Bromley et al., 1994) - Previous work on signature verification that inspired the similarity-based approach used in DPR.
+
+So the key ideas and datasets related to dense passage retrieval for open-domain QA come from BERT, ColBERT, earlier NLP datasets like TriviaQA/Natural Questions, and latent retrieval approaches. The paper builds on these foundations by proposing a novel dense passage retrieval method based on BERT embeddings.","[1] Page 12 (score=0.609, rep=raw_page); [2] Page 7 (score=0.601, rep=summary_sentences); [3] Page 5 (score=0.590, rep=summary_sentences); [4] Page 6 (score=0.527, rep=raw_page); [5] Page 10 (score=0.525, rep=keyword_hint)",,,,,,Auto-run 2026-06-26T17:43:44
+Q8,Advanced,"Identify one limitation or caveat mentioned (or clearly implied) by the paper, with supporting evidence.",A,"One limitation mentioned in the paper is that while the Dense Passage Retriever (DPR) performs better than BM25 in general, the passages retrieved by these two methods differ qualitatively [2]. Specifically, term-matching methods like BM25 are sensitive to highly selective keywords and phrases, whereas DPR captures lexical variations or semantic relationships better. This suggests that DPR might not always retrieve the exact same set of passages as BM25, potentially missing relevant information depending on how well it generalizes semantic understanding compared to keyword matching.
+
+Additionally, the paper notes a limitation in its experimental setup where the ""baseline"" settings reported are slightly better than those reported in previous experiments due to improved hyper-parameter tuning used specifically for these analyses [3]. This implies that results might vary with different parameter configurations.","[1] 4 Experimental Setup (score=0.552, rep=raw); [2] 5.3 Qualitative Analysis (score=0.548, rep=raw); [3] Appendix B Alternative Similarity Functions & Triplet Loss (score=0.545, rep=raw); [4] References (score=0.538, rep=raw); [5] 4.2 Question Answering Datasets (score=0.537, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q8,Advanced,"Identify one limitation or caveat mentioned (or clearly implied) by the paper, with supporting evidence.",B,"To answer your request for information from the provided text, here's a summary of key points related to training the encoders used in Dense Passage Retrieval (DPR):
+
+1. The training process is essentially a metric learning problem.
+
+2. The goal is to learn better embedding functions that create a vector space where relevant question-passage pairs have smaller distance/similarity compared to irrelevant ones.
+
+3. The loss function optimized is the negative log likelihood of the positive passage:
+
+   L(qi, p+ i , p− i,1, · · · , p− i,n) = -log esim(qi,p+ i ) / (esim(qi,p+ i ) + Σj esim(qi,p− i,j))
+
+4. Three types of negative examples are considered:
+   - Random: Any random passage from the corpus
+   - BM25: Top passages returned by BM25 that don't contain the answer but match most question tokens
+   - Gold: Positive passages paired with other questions appearing in the training set
+
+5. The best model used gold passages from the same mini-batch and one BM25 negative passage.
+
+6. In-batch negatives are used, creating B² (qi, pj) training instances per batch by reusing computation for B questions associated with relevant passages.
+
+7. The encoders use two independent BERT networks (base, uncased), taking the [CLS] token output as d=768-dimensional embeddings.
+
+This training approach aims to improve the dot-product similarity function used for retrieval by learning better question and passage encoders.","[1] Page 9 (score=0.579, rep=keyword_hint); [2] Page 7 (score=0.575, rep=summary_sentences); [3] Page 12 (score=0.549, rep=keyword_hint); [4] Page 11 (score=0.549, rep=keyword_hint); [5] Page 3 (score=0.543, rep=keyword_hint)",,,,,,Auto-run 2026-06-26T17:43:44
+Q9,Complex,"Multi-part: What is the full retrieval-to-answer pipeline, which sections describe each stage, and what evidence supports each stage?",A,"Based on the provided context, a full retrieval-to-answer pipeline consists of two primary stages, with evidence supporting each stage from the referenced work:
+
+1. **Context Retrieval** [5]:
+   - **Description**: A context retriever selects a small subset of passages from a large collection where some of them contain the answer to the question.
+   - **Supporting Evidence**: The introduction emphasizes that reducing open-domain QA to machine reading is reasonable, but a huge performance degradation often observed in practice indicates the need for improving retrieval. Dense Passage Retrieval (DPR) [1] uses dense latent semantic encoding to complement sparse representations like TF-IDF or BM25, which matches keywords efficiently with an inverted index.
+
+2. **Answer Identification**:
+   - **Description**: A machine reader thoroughly examines the retrieved contexts and identifies the correct answer.
+   - **Supporting Evidence**: The description in section 4 of the experimental setup mentions the evaluation metrics used to measure top-20 and top-100 retrieval accuracy on test sets, indicating the focus on correctly identifying answers from the selected passages [3].
+
+The full pipeline thus involves first using DPR for efficient and precise passage retrieval based on dense vector representations, followed by a machine reader that examines the retrieved passages to identify the correct answer.","[1] 4.2 Question Answering Datasets (score=0.717, rep=raw); [2] References (score=0.698, rep=raw); [3] 4 Experimental Setup (score=0.698, rep=raw); [4] 4 Experimental Setup (score=0.698, rep=raw); [5] 1 Introduction (score=0.684, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q9,Complex,"Multi-part: What is the full retrieval-to-answer pipeline, which sections describe each stage, and what evidence supports each stage?",B,"Based on the results presented in Figure 1 of the paper ""Dense Passage Retrieval for Open-Domain Question Answering"" by Karpukhin et al., a dense passage retriever trained using only 1,000 training examples already outperforms BM25 (a traditional retrieval method) on the Natural Questions development set. Specifically:
+
+- The top-k retrieval accuracy with just 1k training examples was 47.0% for top-5, 64.3% for top-20, and 77.8% for top-100.
+
+- Using all 59k available training examples improved the results to 65.0%, 77.3%, and 84.4% respectively.
+
+So a dense retriever trained with as few as 1,000 carefully chosen question-passage pairs can already outperform BM25, indicating good sample efficiency. As more training data is added up to the full 59k examples, performance continues to improve steadily.
+
+The authors conclude this demonstrates it is possible to train a high-quality dense retriever with a small number of question-passage pairs when starting from a general pretrained language model. This suggests dense passage retrieval can be made practical even with limited labeled training data compared to traditional IR methods like BM25.","[1] Page 1 (score=0.694, rep=keyword_hint); [2] Page 7 (score=0.679, rep=raw_page); [3] Page 10 (score=0.678, rep=raw_page); [4] Page 5 (score=0.676, rep=summary_sentences); [5] Page 6 (score=0.665, rep=summary_sentences)",,,,,,Auto-run 2026-06-26T17:43:44
+Q10,Complex,Multi-part: Compare DPR vs BM25 using at least two distinct results locations and state where gains are larger/smaller.,A,"To compare DPR with BM25 using at least two distinct result locations:
+
+1. **Top-20 Retrieval Accuracy**:
+   - [4] reports that on the Natural Questions dataset, DPR outperforms BM25 significantly for top-20 retrieval accuracy (78.4% vs. 59.1%). This indicates larger gains in performance with DPR at higher specificity.
+
+2. **Qualitative Differences in Retrieval**:
+   - [1], [2] provide qualitative examples where DPR and BM25 differ notably.
+     - In the first example, a top-scoring BM25 passage was irrelevant despite containing frequent mentions of keywords such as ""England"" and ""Ireland"". Conversely, DPR correctly identified an answer by matching ""body of water"" with semantic neighbors like ""sea"" and ""channel"".
+     - In the second example, BM25 outperformed because it captured a critical phrase (""Thoros of Myr"") that DPR failed to recognize. This suggests that while DPR is better at capturing semantic relationships, it may sometimes lack in identifying highly specific or infrequent phrases.
+
+Overall, DPR shows larger gains in top-20 retrieval accuracy compared to BM25, whereas the qualitative differences suggest smaller but significant improvements in relevance and semantic understanding with DPR.","[1] 5.3 Qualitative Analysis (score=0.817, rep=raw); [2] Appendix C Qualitative Analysis (score=0.759, rep=raw); [3] 5 Experiments: Passage Retrieval (score=0.689, rep=raw); [4] 5 Experiments: Passage Retrieval (score=0.687, rep=raw); [5] 5.2 Ablation Study on Model Training (score=0.675, rep=raw)",,,,,,Auto-run 2026-06-29T13:36:44
+Q10,Complex,Multi-part: Compare DPR vs BM25 using at least two distinct results locations and state where gains are larger/smaller.,B,"Based on the information provided in the paper, there are a few key points regarding sample efficiency and the impact of adding more training examples:
+
+1. A dense passage retriever trained with only 1,000 question-passage pairs already outperforms BM25.
+
+2. Adding more training examples (up to 59k) consistently improves retrieval accuracy.
+
+3. In-batch negative training significantly improves results compared to standard negative sampling methods.
+
+4. Using ""hard"" BM25 negatives as additional negative passages can further boost performance, with adding a single BM25 negative improving the result substantially.
+
+5. The impact of gold positive examples (from the original datasets when available) is limited, but using more of them does provide some benefit.
+
+6. Distantly-supervised training by using highest-ranked BM25 passage containing the answer has only a small impact on retrieval accuracy.
+
+7. Overall, DPR-based models outperform previous state-of-the-art results on four out of five datasets with 1-12% improvements in exact match accuracy.
+
+The key takeaway is that while more training examples generally help, even relatively few (up to 1k) can yield good performance due to the use of a pretrained language model. In-batch negative sampling appears to be particularly effective for improving results efficiently.","[1] Page 7 (score=0.775, rep=summary_sentences); [2] Page 5 (score=0.660, rep=raw_page); [3] Page 12 (score=0.642, rep=raw_page); [4] Page 8 (score=0.624, rep=raw_page); [5] Page 6 (score=0.600, rep=raw_page)",,,,,,Auto-run 2026-06-26T17:43:44

@@ -1,0 +1,358 @@
+{
+  "papers": [
+    {
+      "arxiv_id": "2002.08909",
+      "title": "REALM: Retrieval-Augmented Language Model Pre-Training",
+      "has_summary": true,
+      "summary": {
+        "datasets_used": "Not found",
+        "baselines_compared": "ORQA",
+        "method_summary": "Not found",
+        "main_result": "On Open-QA benchmarks, REALM outperforms T5 (large) with 34.5% vs 29.8%."
+      }
+    },
+    {
+      "arxiv_id": "2004.04906",
+      "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+      "has_summary": true,
+      "summary": {
+        "datasets_used": "Natural Questions,TriviaQA,WebQuestions,CuratedTREC,SQuAD",
+        "baselines_compared": "BM25",
+        "method_summary": "DPR proposes a dual encoder approach trained using in-batch negative sampling.",
+        "main_result": "On Natural Questions top-20 retrieval, DPR reaches 78.4% vs. 59.1% for BM25."
+      }
+    },
+    {
+      "arxiv_id": "2005.11401",
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "has_summary": true,
+      "summary": {
+        "datasets_used": "Natural Questions, TriviaQA, WebQuestions, CuratedTrec, Jeopardy Question Generation, MS-MARCO, FEVER-3-way, FEVER-2-way",
+        "baselines_compared": "BART, RAG-Token, RAG-Sequence",
+        "method_summary": "The paper proposes a retrieval-augmented generation (RAG) method using a pre-trained bi-encoder for retrieval and BART as the generator, trained jointly without direct supervision.",
+        "main_result": "On Open-Domain QA, RAG reaches 44.5% top-20 retrieval accuracy vs 41.5% for DPR."
+      }
+    },
+    {
+      "arxiv_id": "2007.01282",
+      "title": "Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering",
+      "has_summary": true,
+      "summary": {
+        "datasets_used": "NaturalQuestions, TriviaQA, SQuAD v1.1",
+        "baselines_compared": "Not found",
+        "method_summary": "The paper proposes Fusion-in-Decoder, a generative encoder-decoder model that processes passages independently in the encoder but jointly in the decoder for evidence fusion.",
+        "main_result": "On NaturalQuestions top-20 retrieval, DPR reaches 48.2% vs 41.5% for BM25."
+      }
+    },
+    {
+      "arxiv_id": "2310.11511",
+      "title": "Self-Rag: Self-reflective Retrieval augmented Generation",
+      "has_summary": true,
+      "summary": {
+        "datasets_used": "Open-Instruct, Alpaca, FLAN-V2, ShareGPT, Open Assistant 1, Wizard of Wikipedia, Natural Questions, FEVER, OpenBookeQA, Arc-Easy, ASQA",
+        "baselines_compared": "Llama2 7b, Alpaca 7b",
+        "method_summary": "Not found",
+        "main_result": "Based on the sections provided, here are key findings from **Section 5 Main Results**:\n\n### Section 5.1 Main Results\n- **Overall Experiment Results**: Table 2 shows overall results across six tasks (\u2026"
+      }
+    }
+  ],
+  "semantic_similarity_matrix": [
+    [
+      1.0,
+      0.929,
+      0.945,
+      0.909,
+      0.752
+    ],
+    [
+      0.929,
+      1.0,
+      0.936,
+      0.951,
+      0.712
+    ],
+    [
+      0.945,
+      0.936,
+      1.0,
+      0.934,
+      0.743
+    ],
+    [
+      0.909,
+      0.951,
+      0.934,
+      1.0,
+      0.693
+    ],
+    [
+      0.752,
+      0.712,
+      0.743,
+      0.693,
+      1.0
+    ]
+  ],
+  "content_overlap_matrix": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.308,
+      0.125,
+      0.056
+    ],
+    [
+      0.0,
+      0.308,
+      1.0,
+      0.077,
+      0.043
+    ],
+    [
+      0.0,
+      0.125,
+      0.077,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.056,
+      0.043,
+      0.0,
+      1.0
+    ]
+  ],
+  "pairs": [
+    {
+      "paper_a": "2004.04906",
+      "paper_b": "2005.11401",
+      "semantic_similarity": 0.936,
+      "shared_dataset_count": 3,
+      "shared_baseline_count": 0,
+      "shared_datasets": [
+        "Natural Questions",
+        "TriviaQA",
+        "WebQuestions"
+      ],
+      "shared_baselines": [],
+      "content_overlap": 0.308,
+      "year_a": 2004,
+      "year_b": 2005,
+      "timeline_note": "DPR (2004) predates RAG (2005) by 1 year(s).",
+      "relationship_tags": [
+        "shared_datasets",
+        "same_research_thread",
+        "same_era",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Shares benchmarks \u2014 often compared directly in experiments; check if the later paper cites the earlier as baseline or inspiration.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same research thread, share similar problems but approach them from different angles, may use some of the same datasets, and are probably competing works in roughly the same era."
+    },
+    {
+      "paper_a": "2004.04906",
+      "paper_b": "2007.01282",
+      "semantic_similarity": 0.951,
+      "shared_dataset_count": 1,
+      "shared_baseline_count": 0,
+      "shared_datasets": [
+        "TriviaQA"
+      ],
+      "shared_baselines": [],
+      "content_overlap": 0.125,
+      "year_a": 2004,
+      "year_b": 2007,
+      "timeline_note": "DPR (2004) predates FiD (2007) by 3 year(s).",
+      "relationship_tags": [
+        "shared_datasets",
+        "same_research_thread",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Shares benchmarks \u2014 often compared directly in experiments; check if the later paper cites the earlier as baseline or inspiration.",
+      "relationship_insight": "Paper A and Paper B may be part of the same research thread, sharing TriviaQA as a benchmark but exploring different methods for open-domain question answering."
+    },
+    {
+      "paper_a": "2005.11401",
+      "paper_b": "2007.01282",
+      "semantic_similarity": 0.934,
+      "shared_dataset_count": 1,
+      "shared_baseline_count": 0,
+      "shared_datasets": [
+        "TriviaQA"
+      ],
+      "shared_baselines": [],
+      "content_overlap": 0.077,
+      "year_a": 2005,
+      "year_b": 2007,
+      "timeline_note": "RAG (2005) predates FiD (2007) by 2 year(s).",
+      "relationship_tags": [
+        "shared_datasets",
+        "same_research_thread",
+        "same_era",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Shares benchmarks \u2014 often compared directly in experiments; check if the later paper cites the earlier as baseline or inspiration.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same research thread, may share TriviaQA as a benchmark, and address similar problems but with different methods."
+    },
+    {
+      "paper_a": "2004.04906",
+      "paper_b": "2310.11511",
+      "semantic_similarity": 0.712,
+      "shared_dataset_count": 1,
+      "shared_baseline_count": 0,
+      "shared_datasets": [
+        "Natural Questions"
+      ],
+      "shared_baselines": [],
+      "content_overlap": 0.056,
+      "year_a": 2004,
+      "year_b": 2023,
+      "timeline_note": "DPR (2004) predates Self-RAG (2023) by 19 year(s).",
+      "relationship_tags": [
+        "shared_datasets",
+        "loosely_related",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Shares benchmarks \u2014 often compared directly in experiments; check if the later paper cites the earlier as baseline or inspiration.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same thread as they share a common dataset (Natural Questions) and may be comparing their approaches directly, though no explicit benchmark is shared yet."
+    },
+    {
+      "paper_a": "2005.11401",
+      "paper_b": "2310.11511",
+      "semantic_similarity": 0.743,
+      "shared_dataset_count": 1,
+      "shared_baseline_count": 0,
+      "shared_datasets": [
+        "Natural Questions"
+      ],
+      "shared_baselines": [],
+      "content_overlap": 0.043,
+      "year_a": 2005,
+      "year_b": 2023,
+      "timeline_note": "RAG (2005) predates Self-RAG (2023) by 18 year(s).",
+      "relationship_tags": [
+        "shared_datasets",
+        "loosely_related",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Shares benchmarks \u2014 often compared directly in experiments; check if the later paper cites the earlier as baseline or inspiration.",
+      "relationship_insight": "Paper A and Paper B may be related through shared benchmarks, particularly on Natural Questions, though they use different methods and are from different eras."
+    },
+    {
+      "paper_a": "2002.08909",
+      "paper_b": "2005.11401",
+      "semantic_similarity": 0.945,
+      "shared_dataset_count": 0,
+      "shared_baseline_count": 0,
+      "shared_datasets": [],
+      "shared_baselines": [],
+      "content_overlap": 0.0,
+      "year_a": 2002,
+      "year_b": 2005,
+      "timeline_note": "REALM (2002) predates RAG (2005) by 3 year(s).",
+      "relationship_tags": [
+        "same_research_thread",
+        "different_publication_year",
+        "different_methods",
+        "similar_topic_different_benchmarks"
+      ],
+      "lineage_note": "Topically related papers in the same field \u2014 similarity does not by itself mean one builds on the other; read Related Work sections to confirm influence.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same research thread, addressing a similar problem but using different methods and benchmarks, with Paper B building upon the concept introduced in Paper A."
+    },
+    {
+      "paper_a": "2002.08909",
+      "paper_b": "2004.04906",
+      "semantic_similarity": 0.929,
+      "shared_dataset_count": 0,
+      "shared_baseline_count": 0,
+      "shared_datasets": [],
+      "shared_baselines": [],
+      "content_overlap": 0.0,
+      "year_a": 2002,
+      "year_b": 2004,
+      "timeline_note": "REALM (2002) predates DPR (2004) by 2 year(s).",
+      "relationship_tags": [
+        "same_research_thread",
+        "same_era",
+        "different_publication_year",
+        "different_methods",
+        "similar_topic_different_benchmarks"
+      ],
+      "lineage_note": "Topically related papers in the same field \u2014 similarity does not by itself mean one builds on the other; read Related Work sections to confirm influence.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same research thread, addressing similar problems but using different methods and benchmarks, and were published within the same era."
+    },
+    {
+      "paper_a": "2002.08909",
+      "paper_b": "2007.01282",
+      "semantic_similarity": 0.909,
+      "shared_dataset_count": 0,
+      "shared_baseline_count": 0,
+      "shared_datasets": [],
+      "shared_baselines": [],
+      "content_overlap": 0.0,
+      "year_a": 2002,
+      "year_b": 2007,
+      "timeline_note": "REALM (2002) predates FiD (2007) by 5 year(s).",
+      "relationship_tags": [
+        "same_research_thread",
+        "different_publication_year",
+        "different_methods",
+        "similar_topic_different_benchmarks"
+      ],
+      "lineage_note": "Topically related papers in the same field \u2014 similarity does not by itself mean one builds on the other; read Related Work sections to confirm influence.",
+      "relationship_insight": "Paper A and Paper B likely belong to the same research thread, addressing similar problems but using different methods and benchmarks."
+    },
+    {
+      "paper_a": "2002.08909",
+      "paper_b": "2310.11511",
+      "semantic_similarity": 0.752,
+      "shared_dataset_count": 0,
+      "shared_baseline_count": 0,
+      "shared_datasets": [],
+      "shared_baselines": [],
+      "content_overlap": 0.0,
+      "year_a": 2002,
+      "year_b": 2023,
+      "timeline_note": "REALM (2002) predates Self-RAG (2023) by 21 year(s).",
+      "relationship_tags": [
+        "related_topic",
+        "different_publication_year",
+        "similar_topic_different_benchmarks"
+      ],
+      "lineage_note": "Topically related papers in the same field \u2014 similarity does not by itself mean one builds on the other; read Related Work sections to confirm influence.",
+      "relationship_insight": "These papers may be considered part of the same topic thread but likely address different angles and use distinct benchmarks, despite being many years apart."
+    },
+    {
+      "paper_a": "2007.01282",
+      "paper_b": "2310.11511",
+      "semantic_similarity": 0.693,
+      "shared_dataset_count": 0,
+      "shared_baseline_count": 0,
+      "shared_datasets": [],
+      "shared_baselines": [],
+      "content_overlap": 0.0,
+      "year_a": 2007,
+      "year_b": 2023,
+      "timeline_note": "FiD (2007) predates Self-RAG (2023) by 16 year(s).",
+      "relationship_tags": [
+        "loosely_related",
+        "different_publication_year",
+        "different_methods"
+      ],
+      "lineage_note": "Low topical overlap \u2014 likely different research angles, not a direct line of work.",
+      "relationship_insight": "Paper A and Paper B may explore similar problems in question answering but appear to take different research angles, without shared benchmarks or baselines, and are from different publication years."
+    }
+  ]
+}

@@ -27,3 +27,26 @@ yarn-error.log*
 
 # Test / coverage
 coverage/
+# Environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets / local config
+.env
+
+# Generated data — rebuilt by running /ingest
+backend/qdrant_data/
+*.db
+
+# Local-only work (parked modules, not part of the core loop)
+backup/
+
+# Source PDFs — fetched by the pipeline, not redistributed
+Data/
+
+# Editor / OS noise
+.~lock.*#
+.DS_Store
+Thumbs.db
