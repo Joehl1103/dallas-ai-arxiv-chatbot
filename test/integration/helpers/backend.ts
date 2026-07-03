@@ -1,6 +1,6 @@
 // Test helper: run the REAL backend as a child process for integration tests.
 //
-// The backend's entry point (backend/src/index.ts) reads PORT from the
+// The backend's entry point (app-backend/src/index.ts) reads PORT from the
 // environment and logs "Backend listening on http://localhost:<port>" once the
 // socket is open. This helper spawns that entry point, waits for the log line,
 // and hands back the base URL plus a stop() to tear the process down.
@@ -14,10 +14,10 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 // Absolute path to the backend package (two levels up from this helper's
-// directory: test/integration/helpers -> repo root -> backend).
+// directory: test/integration/helpers -> repo root -> app-backend).
 const HELPER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HELPER_DIR, "..", "..", "..");
-const BACKEND_DIR = path.join(REPO_ROOT, "backend");
+const BACKEND_DIR = path.join(REPO_ROOT, "app-backend");
 
 // A running backend instance: where to reach it, and how to stop it.
 export interface RunningBackend {
@@ -30,13 +30,18 @@ const READY_LOG = "Backend listening";
 
 // Spawn the backend on the given port and resolve once it is listening.
 // Rejects if the process exits early or fails to log readiness in time.
-export function startBackend(port: number): Promise<RunningBackend> {
+// `env` lets a test inject extra variables, e.g. AGENT_SERVICE_URL pointing
+// at a fake agent server.
+export function startBackend(
+  port: number,
+  env: Record<string, string> = {},
+): Promise<RunningBackend> {
   return new Promise(function executor(resolve, reject) {
     // Run the backend via its own tsx entry point, in the backend package
     // directory, with PORT injected. `npm start` maps to `tsx src/index.ts`.
     const child: ChildProcess = spawn("npm", ["start"], {
       cwd: BACKEND_DIR,
-      env: { ...process.env, PORT: String(port) },
+      env: { ...process.env, PORT: String(port), ...env },
       stdio: ["ignore", "pipe", "pipe"],
     });
 

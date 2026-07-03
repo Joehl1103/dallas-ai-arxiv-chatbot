@@ -9,7 +9,8 @@ export interface Source {
   text: string // the snippet text
 }
 
-// Token + cost accounting for one chat turn. Zeroed in the mock.
+// Token + cost accounting for one chat turn. Zeroed until the agent service
+// reports real usage.
 export interface Usage {
   input_tokens: number
   output_tokens: number
@@ -22,4 +23,28 @@ export interface AskResponse {
   sources: Source[] // the sources backing the answer
   usage: Usage // token + cost accounting
   trace_id: string // id for correlating this turn in logs/traces
+}
+
+// The request body for POST /api/chat, as the frontend sends it. `history`
+// is accepted but not yet forwarded to the agent service — carrying
+// conversational context is an agent-side feature for a later iteration.
+export interface ChatRequest {
+  query: string
+  history?: unknown[]
+  user_id?: string
+}
+
+// The request body for POST /api/ingest. Omitting `arxiv_ids` lets the agent
+// service fall back to its default paper set. This shape will evolve when
+// manual PDF/HTML ingestion replaces arXiv-id-based ingestion.
+export interface IngestRequest {
+  arxiv_ids?: string[]
+  force?: boolean
+}
+
+// The error body for 4xx/5xx responses. `hint` carries an actionable next
+// step when one exists (e.g. "ingest papers first").
+export interface ErrorResponse {
+  error: string
+  hint?: string
 }

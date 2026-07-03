@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startBackend, type RunningBackend } from "./helpers/backend";
+import { startFakeAgent, type RunningFakeAgent } from "./helpers/fake-agent";
 
 // A non-default port, so this test proves PORT config works and never clashes
 // with a dev server on the default 3001.
@@ -17,17 +18,24 @@ const TEST_PORT = 4123;
 const BROWSER_ORIGIN = "http://localhost:5173";
 
 describe("chat contract (repo integration)", () => {
+  let fakeAgent: RunningFakeAgent;
   let backend: RunningBackend;
 
-  // Start the real backend once for the whole suite.
+  // Start a fake agent service, then the real backend pointed at it — the
+  // suite stays hermetic (no Ollama/Qdrant) while still proving the backend
+  // proxies over a real socket.
   beforeAll(async () => {
-    backend = await startBackend(TEST_PORT);
+    fakeAgent = await startFakeAgent();
+    backend = await startBackend(TEST_PORT, { AGENT_SERVICE_URL: fakeAgent.baseUrl });
   });
 
-  // Always tear the subprocess down, even if a test failed.
+  // Always tear the subprocesses down, even if a test failed.
   afterAll(async () => {
     if (backend) {
       await backend.stop();
+    }
+    if (fakeAgent) {
+      await fakeAgent.stop();
     }
   });
 
@@ -68,6 +76,22 @@ describe("chat contract (repo integration)", () => {
       section: expect.any(String),
       text: expect.any(String),
     });
+  });
+
+  it("POST /api/chat mints a distinct trace_id per exchange", async () => {
+    async function askOnce(): Promise<string> {
+      const response = await fetch(`${backend.baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "What is DPR?", history: [], user_id: "anon" }),
+      });
+      const data = await response.json();
+      return data.trace_id;
+    }
+
+    const first = await askOnce();
+    const second = await askOnce();
+    expect(first).not.toBe(second);
   });
 
   it("OPTIONS /api/chat preflight succeeds so a browser origin is not blocked", async () => {
