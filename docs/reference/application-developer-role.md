@@ -1,5 +1,13 @@
 # Your Place as the Application Developer
 
+> **v1 scope note.** This document describes the **full target state**. For what
+> we build *first*, see [`v1-scope-and-contract.md`](./v1-scope-and-contract.md):
+> v1 is narrowed to three components — **ingest, ask, evaluate** — with ingest
+> promoted to a user action, `/ask` grounded on explicit `document_ids`, and
+> relations/gaps/voice/usage-API deferred. Read the boundary/ownership framing
+> below as still true; read the endpoint list in §4 as the eventual surface,
+> most of which is deferred in v1.
+
 A working map of where *you* fit in the ArXiv RAG Multi-Agent project, written
 to answer the exact questions you kept circling back to on the call: where the
 boundary is between what you build and what your partner builds, what the API
@@ -131,9 +139,17 @@ This is the most important thing you and your partner produce. The features
 shapes early; everything else is downstream.
 
 ### The endpoints (partner exposes, you consume)
-- `POST /ingest` — load papers into Qdrant. **Admin/backend only**, not a user
-  action in the current scope.
-- `POST /ask` — the core chat turn: question in, cited answer out.
+
+**v1 (built first — see [`v1-scope-and-contract.md`](./v1-scope-and-contract.md)):**
+- `POST /ingest` — load papers into the vector store. **Now a user action** in
+  v1 (two-step upload → ingest UX); each ingested PDF gets a stable
+  `document_id` returned to you.
+- `POST /ask` — the core chat turn: question in, cited answer out. **In v1 it
+  takes `document_ids`** so grounding is explicit (see the request below).
+- `POST /evaluate` — lightweight, sampled scoring of answers on groundedness,
+  answer relevance, and correctness (0–1 each); also compares configurations.
+
+**Deferred (target state, not in v1):**
 - `POST /relations` — relationship graph data for the React Flow view.
 - `POST /gaps` — gap-analysis report.
 - `POST /voice` — audio in → STT → agents → answer (later phase).
@@ -146,6 +162,7 @@ hand it everything it needs each call.
 // POST /ask
 {
   "query": "What problem does DPR solve?",
+  "document_ids": ["doc_abc", "doc_def"], // v1: the explicit grounding set (from ingest)
   "session_id": "sess_123",        // YOU generate & own this
   "user_id": "user_42",            // for their usage attribution
   "history": [                      // YOU pull this from Postgres and pass it in

@@ -8,7 +8,8 @@ Holds the full two-sided application material as reference for the deferred back
 
 | File | Description |
 |---|---|
-| `two-sided-architecture.md` | System architecture for the complete two-sided app (frontend + multi-agent backend) |
+| `v1-scope-and-contract.md` | **Start here.** The locked v1 scope (ingest, ask, evaluate) and the v1 API contract. Narrows the two docs below to what we build first. |
+| `two-sided-architecture.md` | System architecture for the complete two-sided app (frontend + multi-agent backend); includes the v1 slice diagram |
 | `application-developer-role.md` | Application developer role guide for building on top of the LLM engine |
 | `arxiv_rag_multi-agent_f95e9870.plan.md` | Original ArXiv RAG multi-agent plan |
 | `arxiv-rag-chat.bundle.html` | Original design bundle (self-contained HTML with the full `arxiv.chat` UI design) |
