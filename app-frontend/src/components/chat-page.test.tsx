@@ -2,9 +2,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import ChatPage from "./chat-page";
 import * as useChatModule from "@/hooks/use-chat";
 
+// Renders are wrapped in MemoryRouter because the page's header nav uses
+// NavLink, which needs a router context.
 describe("ChatPage", () => {
   beforeEach(() => {
     vi.spyOn(useChatModule, "useChat");
@@ -24,7 +27,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />);
+    render(<ChatPage />, { wrapper: MemoryRouter });
 
     expect(screen.getByText("hello")).toBeInTheDocument();
     expect(screen.getByText("hi there")).toBeInTheDocument();
@@ -39,7 +42,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />);
+    render(<ChatPage />, { wrapper: MemoryRouter });
     const input = screen.getByRole("textbox");
     await userEvent.type(input, "what is RAG?");
     await userEvent.keyboard("{Enter}");
@@ -71,7 +74,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />);
+    render(<ChatPage />, { wrapper: MemoryRouter });
 
     // The source title, section, and snippet all appear in the UI. The
     // citation line renders "[1] title · section" as sibling text nodes, so
@@ -95,7 +98,7 @@ describe("ChatPage", () => {
       retryLast: retryLast,
     });
 
-    render(<ChatPage />);
+    render(<ChatPage />, { wrapper: MemoryRouter });
     const retryButton = screen.getByRole("button", { name: /retry/i });
     await userEvent.click(retryButton);
 

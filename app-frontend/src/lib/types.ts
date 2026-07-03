@@ -45,3 +45,22 @@ export interface AskResponse {
   usage: Usage; // token + cost accounting
   trace_id: string; // id for correlating this turn in logs/traces
 }
+
+// The request body sent to the backend POST /api/ingest endpoint. Omitting
+// `arxiv_ids` makes the agent service fall back to its default paper set.
+export interface IngestRequest {
+  arxiv_ids?: string[]; // arXiv IDs to ingest, e.g. "2004.04906"
+  force?: boolean; // re-ingest papers that are already indexed
+}
+
+// The full response body returned by POST /api/ingest (the backend echoes the
+// agent service's ingest result verbatim).
+export interface IngestResponse {
+  requested: string[]; // the IDs the agent was asked to ingest
+  indexed: string[]; // IDs newly indexed by this call
+  skipped_already_indexed: string[]; // IDs skipped because already indexed
+  papers_loaded: number; // papers fetched and parsed this call
+  total_sections: number; // sections extracted across loaded papers
+  total_chunks: number; // chunks embedded across loaded papers
+  vector_size: number; // embedding dimension of the vector store
+}

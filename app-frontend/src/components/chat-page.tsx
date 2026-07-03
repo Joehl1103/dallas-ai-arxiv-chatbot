@@ -5,18 +5,20 @@
 
 import { useState } from "react";
 import { useChat } from "@/hooks/use-chat";
+import AppNav from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import type { ChatMessage, Source } from "@/lib/types";
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 /**
- * Static header: title + subtitle, 56 px tall with a bottom border.
- * Text is presentational demo text — no wiring needed.
+ * Static header: title + subtitle, 56 px tall with a bottom border, plus the
+ * app navigation on the right. Text is presentational demo text — no wiring
+ * needed.
  */
 function ChatHeader() {
   return (
-    <header className="flex h-14 shrink-0 items-center border-b border-border px-[18px]">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-[18px]">
       <div className="min-w-0">
         {/* Title: 14px/600, truncates */}
         <p
@@ -33,6 +35,7 @@ function ChatHeader() {
           qwen2.5:7b · Ollama · 5 agents
         </p>
       </div>
+      <AppNav />
     </header>
   );
 }
