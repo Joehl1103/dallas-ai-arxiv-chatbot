@@ -1,0 +1,4 @@
+# Keep images small; node_modules is reinstalled in-image, .env is host-only.
+node_modules
+.env
+dist

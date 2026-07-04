@@ -10,7 +10,37 @@ independent packages plus a repo-level integration suite:
 | `agent-service/`    | FastAPI RAG engine: ingestion, Qdrant retrieval, LLM answers (see its README) |
 | `test/integration/` | Cross-service tests that run the real backend over HTTP |
 
-## Running the app locally
+## Running the app with Docker Compose (recommended)
+
+One command brings up all three services (frontend, backend, agent) on a shared
+network. **Ollama must be running natively on the host first** — it is not
+containerized (so it can use your Mac's GPU and your already-downloaded models);
+the agent reaches it via `host.docker.internal`.
+
+```bash
+# Terminal 1 — Ollama on the host (pull models per agent-service/README.md)
+ollama serve
+
+# Terminal 2 — build and start all three services
+docker compose -f docker-compose.dev.yaml up --build
+```
+
+Then open the frontend at http://localhost:5173. Source is bind-mounted, so
+edits hot-reload inside the containers without rebuilding.
+
+Seed the vector database once before the first chat (same as below):
+
+```bash
+curl -X POST http://localhost:3001/api/ingest -H 'Content-Type: application/json' -d '{}'
+```
+
+Under Compose, services address each other by name: the backend reaches the
+agent at `http://agent:8000`, and the agent reaches host Ollama at
+`http://host.docker.internal:11434`. `VITE_API_URL` stays `http://localhost:3001`
+because the browser (on your host) calls it, not a container. Ingested papers
+persist in the `qdrant_data` named volume across restarts.
+
+## Running the app locally (without Docker)
 
 Four processes, in separate terminals:
 

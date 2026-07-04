@@ -1,0 +1,76 @@
+# Dev orchestration for all three services. Start with:
+#   docker compose -f docker-compose.dev.yaml up --build
+#
+# Ollama must be running natively on the host first (default port 11434) —
+# the agent reaches it via host.docker.internal.
+#
+# Services address each other by service name over the app-net network, so
+# server-to-server URLs use container names, not localhost.
+
+services:
+  agent:
+    build:
+      context: ./agent-service
+      dockerfile: dev.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      # The agent talks to Ollama running on the host machine.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    volumes:
+      # Bind-mount source for hot-reload, but keep the embedded Qdrant DB in a
+      # named volume so ingested papers survive container restarts.
+      - ./agent-service:/app
+      - qdrant_data:/app/qdrant_data
+    # Lets the container resolve host.docker.internal on Linux hosts too
+    # (already works on Docker Desktop for Mac/Windows).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - app-net
+
+  backend:
+    build:
+      context: ./app-backend
+      dockerfile: dev.Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: "3001"
+      # Reach the agent by its service name on the shared network.
+      AGENT_SERVICE_URL: http://agent:8000
+    volumes:
+      # Bind-mount source for hot-reload; the anonymous volume masks the host's
+      # node_modules so the container uses its own installed dependencies.
+      - ./app-backend:/app
+      - /app/node_modules
+    depends_on:
+      - agent
+    networks:
+      - app-net
+
+  frontend:
+    build:
+      context: ./app-frontend
+      dockerfile: dev.Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      # This URL is used by the browser (on the host), not by the container,
+      # so it stays localhost — it points at the backend's published port.
+      VITE_API_URL: http://localhost:3001
+    volumes:
+      - ./app-frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - app-net
+
+# Named volume for the embedded Qdrant vector store.
+volumes:
+  qdrant_data:
+
+# Shared network so services can resolve each other by name.
+networks:
+  app-net:
