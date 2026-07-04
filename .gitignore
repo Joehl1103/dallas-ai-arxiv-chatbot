@@ -28,4 +28,10 @@ yarn-error.log*
 # Test / coverage
 coverage/
 
-.pyc/__pycache__/*.db
+# Python
+*.pyc
+__pycache__/
+*.db
+
+# Local vector store data
+qdrant_data/
