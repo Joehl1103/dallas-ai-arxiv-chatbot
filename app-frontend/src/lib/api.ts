@@ -1,4 +1,9 @@
-import type { AskRequest, AskResponse } from "./types";
+import type {
+  AskRequest,
+  AskResponse,
+  IngestRequest,
+  IngestResponse,
+} from "./types";
 
 // Backend base URL. Points at the Express dev server, which serves
 // POST /api/chat on port 3001. Override with VITE_API_URL for other envs.
@@ -12,7 +17,7 @@ export const API_BASE_URL: string =
 export async function askApi(
   request: AskRequest,
   signal?: AbortSignal,
-): Promise<Response> {
+): Promise<AskResponse> {
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -25,5 +30,28 @@ export async function askApi(
   }
 
   const data: AskResponse = await response.json();
+  return data;
+}
+
+// Asks the backend to ingest the given arXiv papers into the vector store.
+// Ingestion is slow (the backend allows up to 10 minutes), so callers should
+// surface a long-running state. Throws on a non-OK response; network errors
+// propagate to the caller.
+export async function ingestApi(
+  request: IngestRequest,
+  signal?: AbortSignal,
+): Promise<IngestResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/ingest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal: signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Backend responded with status ${response.status}`);
+  }
+
+  const data: IngestResponse = await response.json();
   return data;
 }

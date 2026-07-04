@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { askApi } from "./api";
-import type { AskRequest, AskResponse } from "./types";
+import { askApi, ingestApi } from "./api";
+import type {
+  AskRequest,
+  AskResponse,
+  IngestRequest,
+  IngestResponse,
+} from "./types";
 
 const sampleRequest: AskRequest = {
   query: "what is RAG?",
@@ -74,5 +79,74 @@ describe("askApi", () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
 
     await expect(askApi(sampleRequest)).rejects.toThrow("Failed to fetch");
+  });
+});
+
+const sampleIngestRequest: IngestRequest = {
+  arxiv_ids: ["2004.04906", "2005.11401"],
+};
+
+// A minimal well-formed ingest result, matching what the backend echoes from
+// the agent service's POST /ingest.
+const sampleIngestResponse: IngestResponse = {
+  requested: ["2004.04906", "2005.11401"],
+  indexed: ["2005.11401"],
+  skipped_already_indexed: ["2004.04906"],
+  papers_loaded: 1,
+  total_sections: 8,
+  total_chunks: 42,
+  vector_size: 768,
+};
+
+describe("ingestApi", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("POSTs the request body as JSON to the /api/ingest endpoint", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse(sampleIngestResponse));
+
+    await ingestApi(sampleIngestRequest);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const callArgs = fetchMock.mock.calls[0];
+    const calledUrl = callArgs[0] as string;
+    const calledInit = callArgs[1] as RequestInit;
+    expect(calledUrl).toContain("/api/ingest");
+    expect(calledInit.method).toBe("POST");
+    expect(calledInit.headers).toMatchObject({
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(calledInit.body as string)).toMatchObject({
+      arxiv_ids: ["2004.04906", "2005.11401"],
+    });
+  });
+
+  it("returns the parsed IngestResponse JSON body", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(sampleIngestResponse));
+
+    const result = await ingestApi(sampleIngestRequest);
+
+    expect(result.indexed).toEqual(["2005.11401"]);
+    expect(result.skipped_already_indexed).toEqual(["2004.04906"]);
+    expect(result.total_chunks).toBe(42);
+  });
+
+  it("throws when the response is not ok", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "boom" }, 502));
+
+    await expect(ingestApi(sampleIngestRequest)).rejects.toThrow();
+  });
+
+  it("lets network errors propagate", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(ingestApi(sampleIngestRequest)).rejects.toThrow(
+      "Failed to fetch",
+    );
   });
 });
