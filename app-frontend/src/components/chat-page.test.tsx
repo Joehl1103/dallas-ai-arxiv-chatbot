@@ -86,6 +86,41 @@ describe("ChatPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the animated typing indicator on a pending assistant message", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "hello", status: "done" },
+        { id: "2", role: "assistant", content: "", status: "pending" },
+      ],
+      isSending: true,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />, { wrapper: MemoryRouter });
+
+    // The indicator is a status region so screen readers announce the wait.
+    expect(
+      screen.getByRole("status", { name: /assistant is typing/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the typing indicator once the assistant message is done", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "hello", status: "done" },
+        { id: "2", role: "assistant", content: "hi there", status: "done" },
+      ],
+      isSending: false,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />, { wrapper: MemoryRouter });
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("shows a Retry button on an errored assistant message", async () => {
     const retryLast = vi.fn();
     vi.mocked(useChatModule.useChat).mockReturnValue({

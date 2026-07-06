@@ -104,6 +104,22 @@ function AssistantAvatar() {
 }
 
 /**
+ * Animated three-dot typing indicator shown while an assistant reply is
+ * pending. Pure CSS: each dot shares one keyframe animation, staggered via
+ * animation-delay (see .typing-dot in index.css). Exposed as a status region
+ * so screen readers announce the wait.
+ */
+function TypingIndicator() {
+  return (
+    <span role="status" aria-label="Assistant is typing">
+      <span className="typing-dot" />
+      <span className="typing-dot" />
+      <span className="typing-dot" />
+    </span>
+  );
+}
+
+/**
  * A single cited source: [n] title · section, with the snippet beneath.
  * Presentational only — the citation number matches the [n] markers in the
  * answer text.
@@ -174,9 +190,8 @@ function AssistantBubble({
           whiteSpace: "pre-wrap",
         }}
       >
-        {/* Message content, or empty-content placeholder for streaming */}
-        {message.content ||
-          (isError ? null : <span className="opacity-40">…</span>)}
+        {/* Answer text, or the animated typing indicator while pending */}
+        {message.status === "pending" ? <TypingIndicator /> : message.content}
 
         {/* Error state: inline message + Retry button */}
         {isError && (
