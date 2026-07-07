@@ -19,12 +19,16 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+// A router history entry: either a plain path or a location object carrying
+// state (mirrors what RequireAuth passes when it bounces a visitor here).
+type RouterEntry = string | { pathname: string; state: { from: string } };
+
 // Render the login page at /login with a probe element at the destination
 // route so redirects are observable.
-function renderLoginPage(initialPath = "/login") {
+function renderLoginPage(initialEntry: RouterEntry = "/login") {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[initialPath]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<p>chat page probe</p>} />
@@ -73,6 +77,22 @@ describe("LoginPage", () => {
     });
     const stored = localStorage.getItem(AUTH_STORAGE_KEY);
     expect(JSON.parse(stored as string)).toEqual(sampleUser);
+  });
+
+  it("returns the visitor to the page the route guard bounced them from", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(sampleUser));
+    const user = userEvent.setup();
+    // Mount as if RequireAuth redirected here from /ingest, stashing the
+    // original destination in router state.
+    renderLoginPage({ pathname: "/login", state: { from: "/ingest" } });
+
+    await user.type(screen.getByLabelText(/username/i), "joe");
+    await user.click(screen.getByRole("button", { name: /log in/i }));
+
+    // Login should send the visitor back to /ingest, not the chat default.
+    await waitFor(() => {
+      expect(screen.getByText("ingest page probe")).toBeInTheDocument();
+    });
   });
 
   it("shows an inline error and stays on the page when login fails", async () => {

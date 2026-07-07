@@ -26,15 +26,22 @@ export default function LoginPage() {
     }
   }
 
-  // Someone already logged in has no business on /login.
+  // Someone already logged in has no business on /login. This guard also
+  // completes a successful submit: login() sets the user, this re-render
+  // fires before the handler's navigate call, and it must honor the same
+  // destination — hardcoding "/" here would swallow the redirect-back path.
   if (auth.user !== null) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   // Submit the form: skip empty usernames, show an inline error when the
   // backend is unreachable or rejects the request.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Ignore re-submits while a login request is already in flight.
+    if (isSubmitting) {
+      return;
+    }
     const trimmed = username.trim();
     if (trimmed.length === 0) {
       return;
