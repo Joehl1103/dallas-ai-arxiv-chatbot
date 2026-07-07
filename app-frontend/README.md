@@ -8,7 +8,7 @@ The UI-only chat interface for `arxiv.chat`. Renders the chat column (header, me
 - **Build tool:** Vite 8
 - **Styles:** Tailwind CSS v4 + shadcn v4 chat components
 - **Font:** Geist variable
-- **Tests:** Vitest + Testing Library (12 tests)
+- **Tests:** Vitest + Testing Library (50 tests)
 - **Prerequisites:** Node 20+
 
 ## Setup
@@ -20,7 +20,7 @@ npm install
 # Start the dev server (http://localhost:5173)
 npm run dev
 
-# Run tests (12/12 should pass)
+# Run tests (50/50 should pass)
 npm test
 
 # Production build
@@ -65,7 +65,9 @@ ChatPage (UI shell)
 - `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`)
 - `src/lib/api.ts` — `askApi`: posts to `/api/chat`, throws on non-OK responses, returns the parsed `AskResponse`
 - `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
-- `src/hooks/use-auth.tsx` — `AuthProvider`/`useAuth`: holds the logged-in user (or `null`), seeds it from `localStorage` (key `arxiv-chat-user`) on mount, and exposes `login(username)` (calls `loginApi`, persists on success) and `logout()` (clears state + storage). Stub username-only auth (issue #26); a login page/route guard consuming this hook lands in a later task.
+- `src/hooks/use-auth.tsx` — `AuthProvider`/`useAuth`: holds the logged-in user (or `null`), seeds it from `localStorage` (key `arxiv-chat-user`) on mount, and exposes `login(username)` (calls `loginApi`, persists on success) and `logout()` (clears state + storage). Stub username-only auth (issue #26).
+- `src/components/login-page.tsx` — the username-only login form; already-logged-in visitors are redirected away (to wherever they were headed, or `/` by default), and a successful login sends them to that same destination.
+- `src/components/require-auth.tsx` — `RequireAuth` route guard: renders its children when a user is logged in, otherwise redirects to `/login` and remembers the original path (via router `state`) so `LoginPage` can send the visitor back after logging in.
 - `src/components/chat-page/` — the chat UI. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
 - `src/components/ingest-page/` — the ingest stub page, same convention; all its panels are direct children of the page so they sit as flat files next to `index.tsx`
 
