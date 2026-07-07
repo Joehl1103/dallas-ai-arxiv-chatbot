@@ -49,9 +49,11 @@ docker compose -f docker-compose.dev.yaml up -d postgres
 DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npx prisma migrate dev
 ```
 
-Stage A (this issue) only adds the schema and initial migration — the
-Express routes still use the in-memory `ExchangeStore`. Swapping in a
-Prisma-backed store is tracked as a later stage of issue #16.
+Stage A (this issue) added the schema and initial migration. Stage B added
+`src/exchange-store-prisma.ts` (`createPrismaExchangeStore`), a Postgres-backed
+implementation of `ExchangeStore` — but the Express routes still use the
+in-memory store. Wiring `index.ts` to pick the Prisma store when
+`DATABASE_URL` is set is tracked as a later stage of issue #16.
 
 ## Test
 
@@ -77,9 +79,12 @@ first.
 
 - `src/agent-client.ts` — typed HTTP client for the agent service; all
   failures surface as `AgentServiceError`.
-- `src/exchange-store.ts` — an `Exchange` is one Q&A round trip. Stored
-  in-memory behind an async `ExchangeStore` interface; the Prisma/Postgres
-  swap is tracked in issue #16.
+- `src/exchange-store.ts` — an `Exchange` is one Q&A round trip, stored
+  behind an async `ExchangeStore` interface. `createInMemoryExchangeStore`
+  is the default (Map-backed, lost on restart).
+- `src/exchange-store-prisma.ts` — `createPrismaExchangeStore`, the
+  Postgres-backed `ExchangeStore` implementation. Not yet wired into
+  `index.ts` (issue #16, later stage).
 - `src/server.ts` — `createApp({ agentClient, exchangeStore })`; tests inject
   fakes, `src/index.ts` composes the real dependencies.
 
