@@ -1,9 +1,9 @@
-// frontend/src/components/chat-page.test.tsx
+// frontend/src/components/chat-page/chat-page.test.tsx
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import ChatPage from "./chat-page";
+import ChatPage from "./index";
 import * as useChatModule from "@/hooks/use-chat";
 
 // Renders are wrapped in MemoryRouter because the page's header nav uses
