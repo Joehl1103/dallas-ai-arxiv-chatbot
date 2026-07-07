@@ -49,6 +49,20 @@ a container. Ingested papers persist in the `qdrant_data` named volume, and
 chat history (users, sessions, exchanges, citations) persists in the
 `postgres_data` named volume, across restarts.
 
+The backend picks its exchange store at startup based on whether
+`DATABASE_URL` is set: with Postgres running and `DATABASE_URL` set (the
+Compose default), chat history is written to Postgres via Prisma; otherwise
+it falls back to an in-memory store that is lost on restart. On a fresh
+`postgres_data` volume, apply the schema once before the first chat:
+
+```bash
+cd app-backend
+DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npx prisma migrate deploy
+```
+
+(Migrations are idempotent — safe to re-run; `migrate deploy` reports "No
+pending migrations" once the schema is already current.)
+
 ## Running the app locally (without Docker)
 
 Four processes, in separate terminals:
@@ -78,6 +92,13 @@ The frontend reads `VITE_API_URL` (default `http://localhost:3001`) and posts
 to `POST /api/chat`. The backend reads `AGENT_SERVICE_URL` (default
 `http://localhost:8000`) to reach the agent service. See the `.env.example`
 in each package.
+
+Without a `DATABASE_URL` set in this shell, the backend logs "Exchange
+store: in-memory" and chat history does not survive a restart — this is the
+default when running `npm run dev` outside Compose. To get Postgres
+persistence locally too, start just the `postgres` service from Compose
+(`docker compose -f docker-compose.dev.yaml up -d postgres`), apply
+migrations once (see above), then export `DATABASE_URL` before `npm run dev`.
 
 ## Tests
 

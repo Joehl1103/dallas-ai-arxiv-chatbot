@@ -2,9 +2,12 @@
 
 Express + TypeScript backend. **Iteration 2:** the orchestrator between the
 frontend and the agent service. `POST /api/chat` forwards the query to the
-agent service's `/ask`, records the exchange in an in-memory store, and
-returns the contract shape. `POST /api/ingest` is a thin proxy to the agent's
-`/ingest` so the vector database can be seeded through the backend.
+agent service's `/ask`, records the exchange, and returns the contract shape.
+`POST /api/ingest` is a thin proxy to the agent's `/ingest` so the vector
+database can be seeded through the backend.
+
+The exchange is recorded in Postgres (via Prisma) when `DATABASE_URL` is set,
+or in an in-memory store (lost on restart) otherwise — see Persistence below.
 
 ## Run
 
@@ -41,19 +44,34 @@ per-user ingestion records live in Postgres, managed through
 `prisma/schema.prisma` and mirrors the DDL in
 `docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
 
+`src/index.ts` picks the exchange store at startup: if `DATABASE_URL` is set
+it constructs a `PrismaClient` and uses `createPrismaExchangeStore`; if not,
+it falls back to the in-memory store so `npm run dev` still works without
+Docker/Postgres running. The startup log states which one is active
+("Exchange store: Postgres (Prisma)" or "Exchange store: in-memory").
+
 ```bash
 # Start Postgres (from the repo root):
 docker compose -f docker-compose.dev.yaml up -d postgres
 
-# Apply migrations (from app-backend/):
-DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npx prisma migrate dev
+# Apply migrations (from app-backend/) — safe to re-run, reports "No
+# pending migrations" once the schema is already current:
+DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npx prisma migrate deploy
+
+# Then run the backend with DATABASE_URL set so it picks the Postgres store:
+DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npm run dev
 ```
 
-Stage A (this issue) added the schema and initial migration. Stage B added
-`src/exchange-store-prisma.ts` (`createPrismaExchangeStore`), a Postgres-backed
-implementation of `ExchangeStore` — but the Express routes still use the
-in-memory store. Wiring `index.ts` to pick the Prisma store when
-`DATABASE_URL` is set is tracked as a later stage of issue #16.
+Under `docker-compose.dev.yaml`, the `backend` service already has
+`DATABASE_URL` set to the in-network Postgres host, so `docker compose up`
+uses the Postgres store automatically — migrations still need to be applied
+once against the exposed `localhost:5432` port as shown above (the compose
+file does not run them for you).
+
+Stage A added the schema and initial migration. Stage B added
+`src/exchange-store-prisma.ts` (`createPrismaExchangeStore`), the
+Postgres-backed `ExchangeStore` implementation. Stage C (this stage) wired it
+into `src/index.ts`.
 
 ## Test
 
@@ -81,17 +99,18 @@ first.
   failures surface as `AgentServiceError`.
 - `src/exchange-store.ts` — an `Exchange` is one Q&A round trip, stored
   behind an async `ExchangeStore` interface. `createInMemoryExchangeStore`
-  is the default (Map-backed, lost on restart).
+  is the fallback store (Map-backed, lost on restart).
 - `src/exchange-store-prisma.ts` — `createPrismaExchangeStore`, the
-  Postgres-backed `ExchangeStore` implementation. Not yet wired into
-  `index.ts` (issue #16, later stage).
+  Postgres-backed `ExchangeStore` implementation, used when `DATABASE_URL`
+  is set.
 - `src/server.ts` — `createApp({ agentClient, exchangeStore })`; tests inject
-  fakes, `src/index.ts` composes the real dependencies.
+  fakes, `src/index.ts` composes the real dependencies (including picking
+  the exchange store and disconnecting Prisma on `SIGTERM`/`SIGINT`).
 
 ## Deferred
 
-Swapping the in-memory `ExchangeStore` for the Prisma-backed one (issue #16,
-later stages), auth / identity, forwarding chat `history` to the agent, real
-usage accounting, manual PDF/HTML ingestion payloads. See
+Auth / identity, forwarding chat `history` to the agent, real usage
+accounting, manual PDF/HTML ingestion payloads, and the agent-service's
+`summary_store.db` → Postgres migration. See
 `docs/superpowers/specs/2026-06-30-backend-vertical-slice-design.md` and
 `docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
