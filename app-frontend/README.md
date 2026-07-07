@@ -65,6 +65,7 @@ ChatPage (UI shell)
 - `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`)
 - `src/lib/api.ts` — `askApi`: posts to `/api/chat`, throws on non-OK responses, returns the parsed `AskResponse`
 - `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
+- `src/hooks/use-auth.tsx` — `AuthProvider`/`useAuth`: holds the logged-in user (or `null`), seeds it from `localStorage` (key `arxiv-chat-user`) on mount, and exposes `login(username)` (calls `loginApi`, persists on success) and `logout()` (clears state + storage). Stub username-only auth (issue #26); a login page/route guard consuming this hook lands in a later task.
 - `src/components/chat-page/` — the chat UI. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
 - `src/components/ingest-page/` — the ingest stub page, same convention; all its panels are direct children of the page so they sit as flat files next to `index.tsx`
 
