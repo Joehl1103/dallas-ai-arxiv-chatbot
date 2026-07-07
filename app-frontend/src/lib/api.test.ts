@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { askApi, ingestApi } from "./api";
+import { askApi, ingestApi, loginApi } from "./api";
 import type {
   AskRequest,
   AskResponse,
+  AuthUser,
   IngestRequest,
   IngestResponse,
 } from "./types";
@@ -146,6 +147,66 @@ describe("ingestApi", () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
 
     await expect(ingestApi(sampleIngestRequest)).rejects.toThrow(
+      "Failed to fetch",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// loginApi — username-only login (find-or-create, issue #26). The backend
+// endpoint is being built separately (#28); these tests pin the contract.
+// ---------------------------------------------------------------------------
+
+const sampleLoginResponse: AuthUser = {
+  id: "3f8a2c1e-0000-0000-0000-000000000000",
+  username: "joe",
+};
+
+describe("loginApi", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("POSTs the username as JSON to the /api/login endpoint", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue(jsonResponse(sampleLoginResponse));
+
+    await loginApi({ username: "joe" });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const callArgs = fetchMock.mock.calls[0];
+    const calledUrl = callArgs[0] as string;
+    const calledInit = callArgs[1] as RequestInit;
+    expect(calledUrl).toContain("/api/login");
+    expect(calledInit.method).toBe("POST");
+    expect(calledInit.headers).toMatchObject({
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(calledInit.body as string)).toEqual({ username: "joe" });
+  });
+
+  it("returns the parsed AuthUser JSON body", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(sampleLoginResponse));
+
+    const result = await loginApi({ username: "joe" });
+
+    expect(result.id).toBe(sampleLoginResponse.id);
+    expect(result.username).toBe("joe");
+  });
+
+  it("throws when the response is not ok", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "boom" }, 500));
+
+    await expect(loginApi({ username: "joe" })).rejects.toThrow();
+  });
+
+  it("lets network errors propagate", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(loginApi({ username: "joe" })).rejects.toThrow(
       "Failed to fetch",
     );
   });

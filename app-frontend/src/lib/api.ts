@@ -1,8 +1,10 @@
 import type {
   AskRequest,
   AskResponse,
+  AuthUser,
   IngestRequest,
   IngestResponse,
+  LoginRequest,
 } from "./types";
 
 // Backend base URL. Points at the Express dev server, which serves
@@ -53,5 +55,28 @@ export async function ingestApi(
   }
 
   const data: IngestResponse = await response.json();
+  return data;
+}
+
+// Logs a user in by username. The backend find-or-creates the matching
+// `users` row and returns its identity — first-time and returning users go
+// through the identical path (issue #26). Throws on a non-OK response;
+// network errors propagate to the caller.
+export async function loginApi(
+  request: LoginRequest,
+  signal?: AbortSignal,
+): Promise<AuthUser> {
+  const response = await fetch(`${API_BASE_URL}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal: signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Backend responded with status ${response.status}`);
+  }
+
+  const data: AuthUser = await response.json();
   return data;
 }

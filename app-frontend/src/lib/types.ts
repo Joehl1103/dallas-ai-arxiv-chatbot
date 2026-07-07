@@ -64,3 +64,15 @@ export interface IngestResponse {
   total_chunks: number; // chunks embedded across loaded papers
   vector_size: number; // embedding dimension of the vector store
 }
+
+// The user identity returned by POST /api/login. Username-only stub auth:
+// the backend find-or-creates the users row (issues #26 / #28).
+export interface AuthUser {
+  id: string;
+  username: string;
+}
+
+// The request body sent to the backend POST /api/login endpoint.
+export interface LoginRequest {
+  username: string;
+}
