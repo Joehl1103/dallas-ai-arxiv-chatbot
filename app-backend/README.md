@@ -28,9 +28,30 @@ npm run dev      # boots on http://localhost:3001 (override with PORT)
 |---|---|---|
 | `PORT` | `3001` | Port the Express server listens on |
 | `AGENT_SERVICE_URL` | `http://localhost:8000` | Base URL of the agent service |
+| `DATABASE_URL` | `postgresql://app:app@localhost:5432/arxiv_chatbot` | Postgres connection string (Prisma) |
 
 See `.env.example`. Note `npm run dev` (tsx) does not auto-load a `.env`
 file — export the variables in your shell.
+
+## Persistence
+
+Chat data (users, sessions, exchanges, citations), the paper catalog, and
+per-user ingestion records live in Postgres, managed through
+[Prisma](https://www.prisma.io/). The schema is defined in
+`prisma/schema.prisma` and mirrors the DDL in
+`docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
+
+```bash
+# Start Postgres (from the repo root):
+docker compose -f docker-compose.dev.yaml up -d postgres
+
+# Apply migrations (from app-backend/):
+DATABASE_URL=postgresql://app:app@localhost:5432/arxiv_chatbot npx prisma migrate dev
+```
+
+Stage A (this issue) only adds the schema and initial migration — the
+Express routes still use the in-memory `ExchangeStore`. Swapping in a
+Prisma-backed store is tracked as a later stage of issue #16.
 
 ## Test
 
@@ -64,6 +85,8 @@ first.
 
 ## Deferred
 
-Postgres + Prisma persistence (issue #16), auth / identity, forwarding chat
-`history` to the agent, real usage accounting, manual PDF/HTML ingestion
-payloads. See `docs/superpowers/specs/2026-06-30-backend-vertical-slice-design.md`.
+Swapping the in-memory `ExchangeStore` for the Prisma-backed one (issue #16,
+later stages), auth / identity, forwarding chat `history` to the agent, real
+usage accounting, manual PDF/HTML ingestion payloads. See
+`docs/superpowers/specs/2026-06-30-backend-vertical-slice-design.md` and
+`docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
