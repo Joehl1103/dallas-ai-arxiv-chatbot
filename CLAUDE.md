@@ -11,8 +11,6 @@ A RAG chatbot over a seeded ArXiv corpus, split into three independent packages 
 - `agent-service/` — **Python** FastAPI RAG engine on port 8000 (ingestion, embedded Qdrant, Ollama LLM/embeddings)
 - `test/integration/` — cross-service tests that run the real backend over HTTP
 
-⚠️ `agent-service/src/` (TypeScript) plus its `package.json`/`tsconfig.json` are vestigial — a leftover copy of the iteration-1 mock backend. The real agent service is the Python code in `agent-service/app/`.
-
 ## Commands
 
 ```bash
