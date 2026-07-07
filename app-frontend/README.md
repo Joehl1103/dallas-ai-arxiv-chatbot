@@ -65,8 +65,8 @@ ChatPage (UI shell)
 - `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`)
 - `src/lib/api.ts` — `askApi`: posts to `/api/chat`, throws on non-OK responses, returns the parsed `AskResponse`
 - `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
-- `src/components/chat-page/` — the chat UI, one file per component (`index.tsx` is the page root)
-- `src/components/ingest-page/` — the ingest stub page, organized the same way
+- `src/components/chat-page/` — the chat UI: `index.tsx` (page shell), `messages.tsx` (bubbles + sources), `composer.tsx` (input box)
+- `src/components/ingest-page/` — the ingest stub page: `index.tsx` (page shell), `panels.tsx` (list/result/error panels), `arxiv-ids.ts` (seed corpus)
 
 ## Scope / Future State
 
