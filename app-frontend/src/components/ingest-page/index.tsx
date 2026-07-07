@@ -3,16 +3,15 @@
 // Stub ingest page: a scaffold for the future PDF-ingestion UI. Today it
 // shows a hardcoded list of arXiv IDs and a button that POSTs them to the
 // backend's /api/ingest, rendering the loading / result / error states.
-// The stateless panels live in panels.tsx; the header stays here.
+// Every sub-component is a direct child of the page, so each lives in its
+// own flat file in this folder.
 
 import { useState } from "react";
-import AppNav from "@/components/app-nav";
-import {
-  PaperList,
-  UploadPlaceholder,
-  IngestResult,
-  IngestError,
-} from "./panels";
+import IngestHeader from "./ingest-header";
+import PaperList from "./paper-list";
+import UploadPlaceholder from "./upload-placeholder";
+import IngestResult from "./ingest-result";
+import IngestError from "./ingest-error";
 import { HARDCODED_ARXIV_IDS } from "./arxiv-ids";
 import { Button } from "@/components/ui/button";
 import { ingestApi } from "@/lib/api";
@@ -24,32 +23,6 @@ export { HARDCODED_ARXIV_IDS } from "./arxiv-ids";
 
 // The ingest call's lifecycle, driving which result panel renders.
 type IngestStatus = "idle" | "loading" | "success" | "error";
-
-/**
- * Static header matching the chat page's: title + subtitle left, app
- * navigation right.
- */
-function IngestHeader() {
-  return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-[18px]">
-      <div className="min-w-0">
-        <p
-          className="truncate text-sm font-semibold leading-tight"
-          style={{ fontSize: "14px" }}
-        >
-          Ingest papers
-        </p>
-        <p
-          className="text-muted-foreground leading-tight"
-          style={{ fontSize: "11px" }}
-        >
-          Seed the vector store with the demo corpus
-        </p>
-      </div>
-      <AppNav />
-    </header>
-  );
-}
 
 /**
  * IngestPage: header + centered column with the paper list, the ingest
