@@ -1,9 +1,9 @@
-// frontend/src/components/ingest-page.test.tsx
+// frontend/src/components/ingest-page/ingest-page.test.tsx
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import IngestPage, { HARDCODED_ARXIV_IDS } from "./ingest-page";
+import IngestPage, { HARDCODED_ARXIV_IDS } from "./index";
 import * as api from "@/lib/api";
 import type { IngestResponse } from "@/lib/types";
 
