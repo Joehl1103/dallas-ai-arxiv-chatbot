@@ -33,7 +33,10 @@ import requests
 from bs4 import BeautifulSoup, Tag
 
 from app.ingest.models import PaperDocument, SectionChunk
+from app.settings import get_settings
 
+SKIP_SECTION_TITLES = ("acknowledgments", "acknowledgements")
+REFERENCE_SECTION_TITLES = ("references", "bibliography")
 AR5IV_URL = "https://ar5iv.org/abs/{arxiv_id}"
 ARXIV_PDF_URL = "https://arxiv.org/pdf/{arxiv_id}.pdf"
 
@@ -70,9 +73,11 @@ class ArxivLoader:
         response = self._session.get(url, timeout=self._timeout_seconds)
         response.raise_for_status()
 
-        soup = BeautifulSoup(response.text, "html.parser")
+        soup = BeautifulSoup(response.text, "lxml")
         title = self._extract_title(soup, arxiv_id)
         self._remove_noise(soup)
+        self._references_text = ""
+        self._replace_math_with_alttext(soup)
         sections = self._extract_sections_from_html(soup)
         if not sections:
             raise ArxivLoaderError(f"No content sections parsed from ar5iv HTML for {arxiv_id}.")
@@ -83,6 +88,7 @@ class ArxivLoader:
             source_url=url,
             sections=sections,
             metadata={"source": "ar5iv_html", "arxiv_id": arxiv_id},
+            references_text=self._references_text,
         )
 
     def load_pdf_fallback(self, arxiv_id: str) -> PaperDocument:
@@ -151,9 +157,18 @@ class ArxivLoader:
             if title:
                 return title
         return f"arXiv {arxiv_id}"
+    
+    def _replace_math_with_alttext(self, soup: BeautifulSoup) -> None:
+        """Swap each equation's rendering junk for the author's formula text."""
+        for math in soup.find_all("math"):
+            alttext = math.get("alttext", "").strip()
+            if alttext and len(alttext) <= get_settings().math_alttext_max_chars:
+                math.replace_with(f" {alttext} ")
+            else:
+                math.replace_with(" [equation] ")
 
     def _remove_noise(self, soup: BeautifulSoup) -> None:
-        for selector in ("nav", "footer", "script", "style", "noscript", "aside"):
+        for selector in ("nav", "footer", "script", "style", "noscript", "aside", "svg"):
             for tag in soup.find_all(selector):
                 tag.decompose()
 
@@ -163,30 +178,34 @@ class ArxivLoader:
                 tag.decompose()
 
     def _extract_sections_from_html(self, soup: BeautifulSoup) -> list[SectionChunk]:
-        header_tags = soup.find_all(["h2", "h3"])
-        html_sections: list[_HtmlSection] = []
+        section_chunks: list[SectionChunk] = []
 
-        for header in header_tags:
-            if not isinstance(header, Tag):
-                continue
-            section_title = _normalize_whitespace(header.get_text(" ", strip=True))
-            if not section_title:
-                continue
+        all_sections = soup.find_all("section")
+        collected: list[SectionChunk] = []
 
-            lines: list[str] = []
-            for sibling in header.next_siblings:
-                if isinstance(sibling, Tag) and sibling.name in {"h2", "h3"}:
-                    break
-                if isinstance(sibling, Tag):
-                    line = _normalize_whitespace(sibling.get_text(" ", strip=True))
-                    if line:
-                        lines.append(line)
+        # reversed = children before parents (a parent always appears
+        # earlier in document order than its own children)
+        for sec in reversed(all_sections):
+            heading = sec.find(["h2", "h3", "h4", "h5", "h6"])
+            title = _normalize_whitespace(heading.get_text(" ", strip=True)) if heading else ""
+            if heading:
+                heading.extract()
+            text = _normalize_whitespace(sec.get_text(" ", strip=True))
+            if text and not title:
+                title = text.split(". ", 1)[0][:80]  # leading phrase becomes the title
+            if title and text:
+                lowered = title.lower()
+                if any(lowered.startswith(s) for s in REFERENCE_SECTION_TITLES):
+                    self._references_text += text + "\n" 
+                elif any(lowered.startswith(s) for s in SKIP_SECTION_TITLES):
+                    continue
+                else:
+                    collected.append(SectionChunk(section_title=title, text=text))
+            sec.decompose()  # consumed — ancestors can never double-count it
 
-            if lines:
-                html_sections.append(_HtmlSection(title=section_title, lines=lines))
-
-        # Fallback: if heading based extraction yields nothing, gather paragraphs.
-        if not html_sections:
+        collected.reverse()  # back to document order
+        section_chunks = collected
+        if not section_chunks:
             paragraphs = [
                 _normalize_whitespace(p.get_text(" ", strip=True))
                 for p in soup.find_all("p")
@@ -194,18 +213,9 @@ class ArxivLoader:
             ]
             paragraph_text = [text for text in paragraphs if text]
             if paragraph_text:
-                html_sections = [_HtmlSection(title="Main Content", lines=paragraph_text)]
-
-        section_chunks: list[SectionChunk] = []
-        for section in html_sections:
-            text = _normalize_whitespace(" ".join(section.lines))
-            if text:
-                section_chunks.append(
-                    SectionChunk(
-                        section_title=section.title,
-                        text=text,
-                    )
-                )
+                section_chunks = [
+                    SectionChunk(section_title="Main Content", text=" ".join(paragraph_text))
+                ]
         return section_chunks
 
 
@@ -242,3 +252,4 @@ def _extract_pdf_title(first_page_text: str, arxiv_id: str) -> str:
         if candidate:
             return candidate
     return f"arXiv {arxiv_id}"
+

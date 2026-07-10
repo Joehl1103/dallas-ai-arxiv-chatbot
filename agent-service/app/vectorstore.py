@@ -146,5 +146,15 @@ def _close_cached_client() -> None:
         # Ignore shutdown-time cleanup errors.
         return
 
+def delete_paper_points(collection_name: str, arxiv_id: str) -> None:
+    """ Remove every point belonging to one paper (used before force re-index"""
+    from qdrant_client.models import Filter, FieldCondition, MatchValue
+    client = get_qdrant_client()
+    client.delete(
+        collection_name=collection_name,
+        points_selector=Filter(
+            must=[FieldCondition(key="arxiv_id", match=MatchValue(value=arxiv_id))]
+        ),
+    )
 
 atexit.register(_close_cached_client)

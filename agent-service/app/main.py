@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
 
 from app.agents.qa import AskResult, answer_question, answer_question_sentence_window
+from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
 from app.agents.summarizer import PaperSummary, summarize_paper
 from app.evaluation.compare import CompareEvalResult, run_method_comparison
 from app.evaluation.questions import load_eval_questions
@@ -12,6 +13,7 @@ from app.ingest.pipeline_sentence_window import ingest_arxiv_ids_sentence_window
 from app.metrics import record_cache, record_request, snapshot
 from app.settings import get_settings
 from app.system_metrics import get_gpu_metrics, get_system_metrics
+from app.agents.gate import Intent, classify_intent
 
 app = FastAPI(title="ArXivRAG Backend")
 
@@ -97,7 +99,18 @@ def ask(request: AskRequest) -> AskResult:
     Example request:
         {"query":"What problem does this paper solve?","k":5,"arxiv_id":"2004.04906"}
     """
+    if classify_intent(request.query) is Intent.GREETING:
+        return AskResult(
+            answer=(
+                "Hello! I'm your research paper assistant. "
+                "I can answer questions about the papers in your library, "
+                "with citations to the exact sections. "
+                
+            ),
+            sources=[],
+        )
     return answer_question(query=request.query, k=request.k, arxiv_id=request.arxiv_id)
+    
 
 
 @app.post("/ingest/sentence-window")
@@ -120,9 +133,53 @@ def ingest_sentence_window(request: IngestRequest | None = None) -> dict[str, ob
 @app.post("/ask/sentence-window", response_model=AskResult)
 def ask_sentence_window(request: AskRequest) -> AskResult:
     """Method B ask endpoint (sentence-window retrieval)."""
+    if classify_intent(request.query) is Intent.GREETING:
+        return AskResult(
+            answer=(
+                "Hello! I'm your research paper assistant. "
+                "I can answer questions about the papers in your library, "
+                "with citations to the exact sections. "
+                
+            ),
+            sources=[],
+        )
     return answer_question_sentence_window(
         query=request.query,
         k=request.k,
+        arxiv_id=request.arxiv_id,
+    )
+
+
+class RetrievalPeekRequest(BaseModel):
+    query: str = Field(min_length=1, description="Question to score (retrieval only, no LLM)")
+    k: int = Field(default=5, ge=1, le=20, description="Number of chunks to retrieve")
+    method: str = Field(
+        default="sentence-window",
+        description="Retrieval backend: 'section' (Method A) or 'sentence-window' (Method B)",
+    )
+    arxiv_id: str | None = Field(
+        default=None,
+        description="Optional filter to restrict retrieval to one paper",
+    )
+
+
+@app.post("/debug/retrieval-score", response_model=RetrievalPeekResult)
+def debug_retrieval_score(request: RetrievalPeekRequest) -> RetrievalPeekResult:
+    """
+    Return raw retrieval scores **before** gates or LLM — for threshold tuning.
+
+    Example:
+        {"query": "best pizza near me", "k": 5, "method": "sentence-window"}
+    """
+    if request.method not in ("section", "sentence-window"):
+        raise HTTPException(
+            status_code=400,
+            detail="method must be 'section' or 'sentence-window'",
+        )
+    return peek_retrieval_score(
+        query=request.query,
+        k=request.k,
+        method=request.method,
         arxiv_id=request.arxiv_id,
     )
 

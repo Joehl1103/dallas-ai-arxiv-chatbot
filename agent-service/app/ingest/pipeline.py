@@ -24,7 +24,7 @@ from app.ingest.models import PaperDocument
 from app.providers.base import EmbeddingProvider
 from app.providers.factory import get_embedder
 from app.summary_store import delete_summaries_for_paper
-from app.vectorstore import ensure_collection, paper_exists, upsert_chunks
+from app.vectorstore import ensure_collection, paper_exists, upsert_chunks, delete_paper_points, COLLECTION_NAME
 
 
 @dataclass(frozen=True)
@@ -123,6 +123,9 @@ def ingest_arxiv_ids(arxiv_ids: list[str], force: bool = False) -> dict[str, obj
     requested = list(arxiv_ids)
     if force:
         to_process = requested
+        for aid in to_process:
+            if paper_exists(aid):
+                delete_paper_points(COLLECTION_NAME, aid)
     else:
         to_process = [aid for aid in requested if not paper_exists(aid)]
     skipped = [aid for aid in requested if aid not in to_process]

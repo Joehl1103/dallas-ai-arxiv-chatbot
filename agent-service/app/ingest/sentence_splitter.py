@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.settings import get_settings
 
 import re
 
@@ -33,7 +34,7 @@ def split_sentences(text: str, min_chars: int = 20) -> list[str]:
             sentences[-1] = f"{sentences[-1]} {buffer}".strip()
         else:
             sentences.append(buffer)
-    return sentences
+    return _enforce_max_length(sentences, get_settings().embed_max_sentence_chars)
 
 
 def build_window_text(sentences: list[str], index: int, window_size: int = 2) -> str:
@@ -43,3 +44,15 @@ def build_window_text(sentences: list[str], index: int, window_size: int = 2) ->
     start = max(0, index - window_size)
     end = min(len(sentences), index + window_size + 1)
     return " ".join(sentences[start:end]).strip()
+
+def _enforce_max_length(sentences: list[str], max_chars: int) -> list[str]:
+    """Enforce a maximum length for each sentence."""
+    bounded = []
+    for sentence in sentences:
+        while len(sentence) > max_chars:
+            bounded.append(sentence[:max_chars])
+            sentence = sentence[max_chars:]
+        if sentence:
+            bounded.append(sentence)
+    return bounded
+
