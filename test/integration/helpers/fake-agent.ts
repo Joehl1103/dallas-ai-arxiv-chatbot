@@ -73,8 +73,18 @@ export interface RunningFakeAgent {
   stop: () => Promise<void>;
 }
 
+// Options to simulate agent-side failures. `askStatus` + `askDetail` make /ask
+// respond like the real agent's error path — e.g. a 503 with a FastAPI
+// `{ detail }` body when Ollama is unreachable.
+export interface FakeAgentOptions {
+  askStatus?: number;
+  askDetail?: string;
+}
+
 // Start the fake agent on an ephemeral port and resolve once it is listening.
-export function startFakeAgent(): Promise<RunningFakeAgent> {
+export function startFakeAgent(
+  options: FakeAgentOptions = {},
+): Promise<RunningFakeAgent> {
   return new Promise(function executor(resolve, reject) {
     const server = http.createServer(function handle(request, response) {
       if (request.method === "POST" && request.url === "/ask") {
@@ -85,13 +95,19 @@ export function startFakeAgent(): Promise<RunningFakeAgent> {
           raw += chunk;
         });
         request.on("end", () => {
+          response.setHeader("Content-Type", "application/json");
+          // Simulated failure: reply with a FastAPI-shaped error body.
+          if (options.askStatus && options.askStatus >= 400) {
+            response.statusCode = options.askStatus;
+            response.end(JSON.stringify({ detail: options.askDetail ?? "error" }));
+            return;
+          }
           let query = "";
           try {
             query = String(JSON.parse(raw || "{}").query ?? "");
           } catch {
             query = "";
           }
-          response.setHeader("Content-Type", "application/json");
           const result = isGreeting(query) ? FAKE_GREETING_RESULT : FAKE_ASK_RESULT;
           response.end(JSON.stringify(result));
         });

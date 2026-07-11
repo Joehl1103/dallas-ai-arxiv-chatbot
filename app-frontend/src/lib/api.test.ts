@@ -75,6 +75,29 @@ describe("askApi", () => {
     await expect(askApi(sampleRequest)).rejects.toThrow();
   });
 
+  it("surfaces the backend error message from the response body", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        { error: "Cannot reach the Ollama service. Start `ollama serve`." },
+        503,
+      ),
+    );
+
+    await expect(askApi(sampleRequest)).rejects.toThrow(
+      "Cannot reach the Ollama service. Start `ollama serve`.",
+    );
+  });
+
+  it("appends the hint to the error message when present", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ error: "Agent failed.", hint: "Ingest papers first." }, 502),
+    );
+
+    await expect(askApi(sampleRequest)).rejects.toThrow(
+      "Agent failed. Ingest papers first.",
+    );
+  });
+
   it("lets network errors propagate", async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
 

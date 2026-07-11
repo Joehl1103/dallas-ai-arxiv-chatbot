@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from app.agents import qa
+from app.providers.errors import ProviderUnavailableError
 from app.settings import get_settings
 from tests.conftest import FakeLLM, make_chunk
 
@@ -126,3 +127,21 @@ def test_ask_rejects_empty_query(client):
     """The request contract requires a non-empty query."""
     response = client.post("/ask", json={"query": ""})
     assert response.status_code == 422
+
+
+def test_ollama_down_returns_503_with_actionable_message(client, monkeypatch):
+    """When the LLM/embedding provider is unreachable, /ask must return a clear
+    503 (not an opaque 500) so the message survives to the UI."""
+
+    def _unavailable(**kwargs):
+        raise ProviderUnavailableError(
+            "Cannot reach the Ollama service. Make sure Ollama is running "
+            "(`ollama serve`) with the required models pulled."
+        )
+
+    monkeypatch.setattr(qa, "retrieve_chunks", _unavailable)
+
+    response = client.post("/ask", json={"query": "How is DPR trained?"})
+
+    assert response.status_code == 503
+    assert "Ollama" in response.json()["detail"]

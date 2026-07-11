@@ -10,6 +10,24 @@ import type {
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 
+// Turn a non-OK backend response into an Error carrying a user-facing message.
+// The backend sends `{ error, hint }` (see ErrorResponse) — e.g. when Ollama is
+// down it's "Cannot reach the Ollama service. …". Surface that verbatim so the
+// UI can show it instead of a generic "something went wrong". Falls back to the
+// status code if the body is missing or not the expected shape.
+async function errorFromResponse(response: Response): Promise<Error> {
+  try {
+    const body = (await response.json()) as { error?: unknown; hint?: unknown };
+    if (typeof body.error === "string" && body.error.trim() !== "") {
+      const hint = typeof body.hint === "string" ? ` ${body.hint}` : "";
+      return new Error(`${body.error}${hint}`);
+    }
+  } catch {
+    // Non-JSON or empty body — fall back to the status line below.
+  }
+  return new Error(`Backend responded with status ${response.status}`);
+}
+
 // Sends one chat turn to the backend and returns the parsed response body.
 // The backend returns a single buffered JSON object (not a stream), so we read
 // and parse it here. Throws on a non-OK response; network errors propagate to
@@ -26,7 +44,7 @@ export async function askApi(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    throw await errorFromResponse(response);
   }
 
   const data: AskResponse = await response.json();
@@ -49,7 +67,7 @@ export async function ingestApi(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    throw await errorFromResponse(response);
   }
 
   const data: IngestResponse = await response.json();

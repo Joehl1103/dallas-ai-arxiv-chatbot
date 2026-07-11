@@ -2,7 +2,9 @@ import time
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
+from app.providers.errors import ProviderUnavailableError
 from app.agents.qa import AskResult, answer_question, answer_question_sentence_window
 from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
 from app.agents.summarizer import PaperSummary, summarize_paper
@@ -17,6 +19,19 @@ from app.agents.gate import Intent, classify_intent
 from app.vectorstore import list_indexed_papers
 
 app = FastAPI(title="ArXivRAG Backend")
+
+
+@app.exception_handler(ProviderUnavailableError)
+async def _provider_unavailable_handler(
+    _request: Request, exc: ProviderUnavailableError
+) -> JSONResponse:
+    """Turn an unreachable LLM/embedding provider into a clear 503.
+
+    Without this, the connection error surfaces as an opaque 500 ("Internal
+    Server Error") and the actionable "start Ollama" message is lost before it
+    reaches the backend and UI.
+    """
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @app.middleware("http")

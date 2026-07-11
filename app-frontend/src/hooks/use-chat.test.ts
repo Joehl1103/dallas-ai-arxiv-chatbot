@@ -62,8 +62,10 @@ describe("useChat", () => {
     });
   });
 
-  it("marks the assistant message as error on failure", async () => {
-    vi.mocked(api.askApi).mockRejectedValue(new Error("Failed to fetch"));
+  it("marks the assistant message as error and keeps the failure message", async () => {
+    vi.mocked(api.askApi).mockRejectedValue(
+      new Error("Cannot reach the Ollama service. Make sure Ollama is running."),
+    );
     const { result } = renderHook(() => useChat());
 
     await act(async () => {
@@ -72,6 +74,10 @@ describe("useChat", () => {
 
     await waitFor(() => {
       expect(result.current.messages[1].status).toBe("error");
+      // The backend's actionable message is preserved for the UI to render.
+      expect(result.current.messages[1].error).toBe(
+        "Cannot reach the Ollama service. Make sure Ollama is running.",
+      );
     });
   });
 

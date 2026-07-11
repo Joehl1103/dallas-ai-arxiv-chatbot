@@ -6,6 +6,15 @@ import httpx
 from ollama import Client
 
 from app.providers.base import EmbeddingProvider, LLMProvider
+from app.providers.errors import ProviderUnavailableError
+
+# Shown to the user when Ollama cannot be reached. Kept identical across the
+# embedding and generation paths so the UI message is consistent.
+_OLLAMA_UNREACHABLE = (
+    "Cannot reach the Ollama service. Make sure Ollama is running "
+    "(`ollama serve`) with the required models pulled, and that "
+    "OLLAMA_BASE_URL points at it, then try again."
+)
 
 
 def _is_network_error(exc: BaseException) -> bool:
@@ -28,7 +37,12 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
         self._embed_model = embed_model
 
     def generate(self, prompt: str) -> str:
-        response = self._client.generate(model=self._llm_model, prompt=prompt)
+        try:
+            response = self._client.generate(model=self._llm_model, prompt=prompt)
+        except Exception as exc:
+            if _is_network_error(exc):
+                raise ProviderUnavailableError(_OLLAMA_UNREACHABLE) from exc
+            raise
         return str(response.get("response", "")).strip()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -43,10 +57,7 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
                 return embeddings
         except Exception as exc:
             if _is_network_error(exc):
-                raise RuntimeError(
-                    "Cannot reach Ollama for embeddings. "
-                    "Check OLLAMA_BASE_URL and that `ollama serve` is running."
-                ) from exc
+                raise ProviderUnavailableError(_OLLAMA_UNREACHABLE) from exc
             # Fall through to compatibility API for older server/client pairs.
 
         # Compatibility API for older client/server combinations.

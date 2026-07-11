@@ -147,6 +147,28 @@ describe("backend routes", () => {
       expect(response.body.hint).toMatch(/POST \/api\/ingest/)
     })
 
+    test("maps an agent 503 to 503 with the provider message and no ingest hint", async () => {
+      const { app } = buildApp({
+        async ask() {
+          throw new AgentServiceError(
+            "agent service responded 503 on /ask: Cannot reach the Ollama service.",
+            503,
+            "Cannot reach the Ollama service. Make sure Ollama is running (`ollama serve`).",
+          )
+        },
+      })
+      const response = await request(app).post("/api/chat").send({ query: "hi" })
+
+      // A downstream-dependency outage surfaces as 503, not a generic 502.
+      expect(response.status).toBe(503)
+      // The client sees the clean provider message, not the verbose diagnostic.
+      expect(response.body.error).toBe(
+        "Cannot reach the Ollama service. Make sure Ollama is running (`ollama serve`).",
+      )
+      // The ingest hint would only mislead here — the corpus isn't the problem.
+      expect(response.body.hint).toBeUndefined()
+    })
+
     test("maps a network failure to 502 with the ingest hint", async () => {
       const { app } = buildApp({
         async ask() {

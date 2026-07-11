@@ -38,11 +38,12 @@ export default function AssistantBubble({
         {/* Answer text, or the animated typing indicator while pending */}
         {message.status === "pending" ? <TypingIndicator /> : message.content}
 
-        {/* Error state: inline message + Retry button */}
+        {/* Error state: the backend's message (e.g. "Cannot reach the Ollama
+            service. …") + Retry button, falling back to a generic line. */}
         {isError && (
           <div className="mt-2">
             <span className="text-sm text-destructive">
-              Something went wrong.{" "}
+              {message.error ?? "Something went wrong."}{" "}
             </span>
             <Button variant="ghost" size="sm" onClick={onRetry}>
               Retry

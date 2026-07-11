@@ -12,12 +12,20 @@ export interface AppDeps {
   exchangeStore: ExchangeStore
 }
 
-// Translate a failed agent call into the HTTP error the client sees. A 502
-// says "the upstream agent failed, not this server". Agent 5xx and network
-// errors get the ingest hint because the most common cause during development
-// is asking before any papers are in the vector database.
+// Translate a failed agent call into the HTTP error the client sees.
+//
+// A 503 from the agent means an upstream dependency it needs (Ollama) is down —
+// pass that through as a 503 with the agent's actionable message ("start
+// Ollama") and no ingest hint, which would only mislead. Every other agent
+// failure becomes a 502 ("the upstream agent failed, not this server"); agent
+// 5xx and network errors get the ingest hint because the most common cause
+// during development is asking before any papers are in the vector database.
 function sendAgentError(response: Response, error: AgentServiceError, withIngestHint: boolean) {
-  const body: ErrorResponse = { error: error.message }
+  if (error.status === 503) {
+    response.status(503).json({ error: error.detail } satisfies ErrorResponse)
+    return
+  }
+  const body: ErrorResponse = { error: error.detail }
   if (withIngestHint && (error.status === undefined || error.status >= 500)) {
     body.hint = "If no papers have been ingested yet, call POST /api/ingest first."
   }

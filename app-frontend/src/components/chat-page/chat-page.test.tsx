@@ -139,4 +139,28 @@ describe("ChatPage", () => {
 
     expect(retryLast).toHaveBeenCalledOnce();
   });
+
+  it("renders the backend failure message on an errored assistant message", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "what is DPR?", status: "done" },
+        {
+          id: "2",
+          role: "assistant",
+          content: "",
+          status: "error",
+          error: "Cannot reach the Ollama service. Start `ollama serve`.",
+        },
+      ],
+      isSending: false,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />, { wrapper: MemoryRouter });
+
+    expect(
+      screen.getByText(/Cannot reach the Ollama service/),
+    ).toBeInTheDocument();
+  });
 });

@@ -38,11 +38,16 @@ export interface AgentIngestResult {
 // use that distinction to pick an error message.
 export class AgentServiceError extends Error {
   readonly status?: number
+  // The upstream, user-facing reason (FastAPI `detail` for HTTP errors, or the
+  // network failure reason when the agent is unreachable). `message` stays a
+  // verbose diagnostic for logs; `detail` is what the client should see.
+  readonly detail: string
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, detail?: string) {
     super(message)
     this.name = "AgentServiceError"
     this.status = status
+    this.detail = detail ?? message
   }
 }
 
@@ -82,6 +87,8 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
       const reason = error instanceof Error ? error.message : String(error)
       throw new AgentServiceError(
         `agent service unreachable at ${baseUrl}${path}: ${reason}`,
+        undefined,
+        "The RAG agent service is unreachable. Make sure it is running and try again.",
       )
     }
 
@@ -101,6 +108,7 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
       throw new AgentServiceError(
         `agent service responded ${response.status} on ${path}: ${detail}`,
         response.status,
+        detail,
       )
     }
 

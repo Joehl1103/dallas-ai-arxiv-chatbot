@@ -56,8 +56,14 @@ export function useChat() {
           sources: response.sources,
           status: "done",
         });
-      } catch {
-        patchMessage(assistantId, { status: "error" });
+      } catch (error) {
+        // Surface the backend's message (e.g. "Cannot reach the Ollama
+        // service. …") so the user sees what to fix, not a generic error.
+        const message =
+          error instanceof Error && error.message.trim() !== ""
+            ? error.message
+            : "Something went wrong.";
+        patchMessage(assistantId, { status: "error", error: message });
       } finally {
         setIsSending(false);
       }
@@ -103,6 +109,7 @@ export function useChat() {
       content: "",
       status: "pending",
       sources: undefined,
+      error: undefined,
     });
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);

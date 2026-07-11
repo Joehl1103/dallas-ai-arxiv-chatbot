@@ -29,6 +29,7 @@ export interface ChatMessage {
   content: string;
   status?: "pending" | "done" | "error";
   sources?: Source[];
+  error?: string; // user-facing failure message, set when status is "error"
 }
 
 // The request body sent to the backend POST /api/chat endpoint.
