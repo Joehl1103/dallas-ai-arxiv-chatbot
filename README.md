@@ -80,9 +80,10 @@ The project follows a three-layer test pyramid:
 | **Agent (Python)** | `agent-service/tests/`                | `/ask` + `/papers` via FastAPI's `TestClient`, retriever/LLM faked | `cd agent-service && make test` |
 | **Integration** | `test/integration/`                      | whole workflow via the real backend, HTTP over a socket | `npm run test:integration` (repo root) |
 
-All four layers run automatically in CI on every push and pull request via
-`.github/workflows/ci.yml`. Every suite is hermetic — no Ollama, Qdrant, or
-network — so CI stays fast and deterministic.
+All four CI jobs run automatically on every push and pull request via
+`.github/workflows/ci.yml` (frontend and backend each get their own job, so the
+three test layers above map to four jobs). Every suite is hermetic — no Ollama,
+Qdrant, or network — so CI stays fast and deterministic.
 
 The agent-service pytest suite exercises the `/ask` pipeline with the retriever
 and LLM faked, so it runs without Ollama or Qdrant.

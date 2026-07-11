@@ -5,8 +5,12 @@ name: CI
 # no Ollama, no Qdrant, no network — so CI stays fast and deterministic.
 on:
   push:
-    branches: [master]
   pull_request:
+
+# Least privilege: the jobs only read the checked-out code (lint/test/build).
+# They never push, comment, or open PRs, so the token needs nothing more.
+permissions:
+  contents: read
 
 # Cancel superseded runs on the same ref to save CI minutes.
 concurrency:
