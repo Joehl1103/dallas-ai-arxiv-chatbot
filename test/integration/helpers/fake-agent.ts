@@ -23,6 +23,39 @@ export const FAKE_ASK_RESULT = {
   ],
 };
 
+// A canned /ask result for a greeting / generic message, mirroring the real
+// agent's Gate 1 (agent-service/app/agents/gate.py + main.py): a generic reply
+// with NO sources, short-circuiting before retrieval.
+export const FAKE_GREETING_RESULT = {
+  answer:
+    "Hello! I'm your research paper assistant. I can answer questions about the " +
+    "papers in your library, with citations to the exact sections.",
+  sources: [],
+};
+
+// Greeting heuristic mirroring the agent's Gate 1: a short, non-question
+// message containing a greeting word gets the generic reply.
+const GREETING_WORDS = new Set([
+  "hi",
+  "hello",
+  "hey",
+  "thanks",
+  "thank",
+  "bye",
+  "goodbye",
+  "yo",
+  "greetings",
+]);
+
+function isGreeting(query: string): boolean {
+  const text = query.trim().toLowerCase();
+  if (text.length >= 50 || text.includes("?")) {
+    return false;
+  }
+  const words = text.split(/\s+/).map((w) => w.replace(/^[^\w]+|[^\w]+$/g, ""));
+  return words.some((w) => GREETING_WORDS.has(w));
+}
+
 // A canned /ingest result, shaped like the agent's ingest pipeline summary.
 export const FAKE_INGEST_RESULT = {
   requested: ["2004.04906"],
@@ -45,8 +78,23 @@ export function startFakeAgent(): Promise<RunningFakeAgent> {
   return new Promise(function executor(resolve, reject) {
     const server = http.createServer(function handle(request, response) {
       if (request.method === "POST" && request.url === "/ask") {
-        response.setHeader("Content-Type", "application/json");
-        response.end(JSON.stringify(FAKE_ASK_RESULT));
+        // Read the body so we can branch on greeting vs. real question, just
+        // like the agent's Gate 1 does.
+        let raw = "";
+        request.on("data", (chunk) => {
+          raw += chunk;
+        });
+        request.on("end", () => {
+          let query = "";
+          try {
+            query = String(JSON.parse(raw || "{}").query ?? "");
+          } catch {
+            query = "";
+          }
+          response.setHeader("Content-Type", "application/json");
+          const result = isGreeting(query) ? FAKE_GREETING_RESULT : FAKE_ASK_RESULT;
+          response.end(JSON.stringify(result));
+        });
         return;
       }
       if (request.method === "POST" && request.url === "/ingest") {

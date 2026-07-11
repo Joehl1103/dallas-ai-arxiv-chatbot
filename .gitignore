@@ -32,6 +32,8 @@ coverage/
 *.pyc
 __pycache__/
 *.db
+.venv/
+.pytest_cache/
 
 # Local vector store data
 qdrant_data/

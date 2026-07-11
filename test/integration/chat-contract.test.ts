@@ -39,6 +39,8 @@ describe("chat contract (repo integration)", () => {
     }
   });
 
+  // Flow 2 (paper question -> answer with sources): the user asks about a
+  // paper and gets an answer plus citation chips.
   it("POST /api/chat returns 200 with the agreed response shape", async () => {
     const requestBody = {
       query: "What is dense passage retrieval?",
@@ -68,6 +70,9 @@ describe("chat contract (repo integration)", () => {
       cost_usd: expect.any(Number),
     });
 
+    // A paper question comes back with at least one source.
+    expect(data.sources.length).toBeGreaterThan(0);
+
     // Each source item is shaped { n, title, section, text }.
     const firstSource = data.sources[0];
     expect(firstSource).toMatchObject({
@@ -76,6 +81,24 @@ describe("chat contract (repo integration)", () => {
       section: expect.any(String),
       text: expect.any(String),
     });
+  });
+
+  // Flow 1 (generic message -> generic response): a greeting gets a plain
+  // answer with an empty sources array, exactly as the frontend renders it
+  // (no citation chips).
+  it("POST /api/chat answers a greeting with a generic reply and no sources", async () => {
+    const response = await fetch(`${backend.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "hi", history: [], user_id: "anon" }),
+    });
+
+    expect(response.status).toBe(200);
+
+    const data = await response.json();
+    expect(typeof data.answer).toBe("string");
+    expect(data.answer.length).toBeGreaterThan(0);
+    expect(data.sources).toEqual([]);
   });
 
   it("POST /api/chat mints a distinct trace_id per exchange", async () => {
