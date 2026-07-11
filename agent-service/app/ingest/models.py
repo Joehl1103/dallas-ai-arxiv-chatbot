@@ -12,3 +12,4 @@ class PaperDocument(BaseModel):
     source_url: str
     sections: list[SectionChunk]
     metadata: dict[str, str] = Field(default_factory=dict)
+    references_text: str = ""

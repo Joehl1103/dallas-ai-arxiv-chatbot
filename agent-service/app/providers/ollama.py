@@ -2,14 +2,28 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from ollama import Client
 
 from app.providers.base import EmbeddingProvider, LLMProvider
 
 
+def _is_network_error(exc: BaseException) -> bool:
+    """True for connection/timeouts — do not mask these with a legacy API retry."""
+    if isinstance(exc, (ConnectionError, TimeoutError, OSError)):
+        return True
+    return isinstance(exc, httpx.HTTPError)
+
+
 class OllamaProvider(LLMProvider, EmbeddingProvider):
-    def __init__(self, base_url: str, llm_model: str, embed_model: str) -> None:
-        self._client = Client(host=base_url)
+    def __init__(
+        self,
+        base_url: str,
+        llm_model: str,
+        embed_model: str,
+        timeout_seconds: float = 120.0,
+    ) -> None:
+        self._client = Client(host=base_url, timeout=timeout_seconds)
         self._llm_model = llm_model
         self._embed_model = embed_model
 
@@ -27,14 +41,26 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
             embeddings = _extract_embeddings(response)
             if embeddings:
                 return embeddings
-        except Exception:
-            # Fall through to compatibility API below.
-            pass
+        except Exception as exc:
+            if _is_network_error(exc):
+                raise RuntimeError(
+                    "Cannot reach Ollama for embeddings. "
+                    "Check OLLAMA_BASE_URL and that `ollama serve` is running."
+                ) from exc
+            # Fall through to compatibility API for older server/client pairs.
 
         # Compatibility API for older client/server combinations.
         vectors: list[list[float]] = []
         for text in texts:
-            response = self._client.embeddings(model=self._embed_model, prompt=text)
+            try:
+                response = self._client.embeddings(model=self._embed_model, prompt=text)
+            except Exception as exc:
+                if _is_network_error(exc):
+                    raise RuntimeError(
+                        "Cannot reach Ollama for embeddings. "
+                        "Check OLLAMA_BASE_URL and that `ollama serve` is running."
+                    ) from exc
+                raise
             vector = response.get("embedding")
             if not isinstance(vector, list):
                 raise ValueError("Ollama embeddings API returned an invalid embedding.")

@@ -24,7 +24,8 @@ from app.vectorstore import (
     ensure_collection,
     paper_exists,
     upsert_chunks,
-)
+    delete_paper_points
+    )
 
 DEFAULT_WINDOW_SIZE = 2
 
@@ -79,6 +80,9 @@ def ingest_arxiv_ids_sentence_window(
     requested = list(arxiv_ids)
     if force:
         to_process = requested
+        for aid in to_process:
+            if paper_exists(aid):
+                delete_paper_points(COLLECTION_SENTENCE_WINDOW, aid)
     else:
         to_process = [
             aid

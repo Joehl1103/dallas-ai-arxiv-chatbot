@@ -68,6 +68,40 @@ def list_indexed_arxiv_ids(collection_name: str = COLLECTION_NAME) -> list[str]:
     return sorted(ids)
 
 
+def list_indexed_papers(collection_name: str = COLLECTION_NAME) -> list[dict[str, str]]:
+    """
+    Distinct papers in the index with a display title (one scroll hit per arxiv_id).
+
+    Example:
+        list_indexed_papers()  # -> [{"arxiv_id": "2004.04906", "title": "DPR ..."}, ...]
+    """
+    client = get_qdrant_client()
+    if not client.collection_exists(collection_name):
+        return []
+
+    by_id: dict[str, str] = {}
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=collection_name,
+            limit=256,
+            with_payload=["arxiv_id", "title"],
+            with_vectors=False,
+            offset=offset,
+        )
+        for point in points:
+            payload = point.payload or {}
+            arxiv_id = str(payload.get("arxiv_id", "")).strip()
+            if not arxiv_id or arxiv_id in by_id:
+                continue
+            title = str(payload.get("title", "")).strip() or arxiv_id
+            by_id[arxiv_id] = title
+        if offset is None:
+            break
+
+    return [{"arxiv_id": aid, "title": by_id[aid]} for aid in sorted(by_id)]
+
+
 def paper_exists(arxiv_id: str, collection_name: str = COLLECTION_NAME) -> bool:
     """
     Return True if at least one chunk for this arxiv_id is already indexed.
@@ -146,5 +180,15 @@ def _close_cached_client() -> None:
         # Ignore shutdown-time cleanup errors.
         return
 
+def delete_paper_points(collection_name: str, arxiv_id: str) -> None:
+    """ Remove every point belonging to one paper (used before force re-index"""
+    from qdrant_client.models import Filter, FieldCondition, MatchValue
+    client = get_qdrant_client()
+    client.delete(
+        collection_name=collection_name,
+        points_selector=Filter(
+            must=[FieldCondition(key="arxiv_id", match=MatchValue(value=arxiv_id))]
+        ),
+    )
 
 atexit.register(_close_cached_client)
