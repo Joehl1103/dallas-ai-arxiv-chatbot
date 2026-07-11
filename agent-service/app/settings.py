@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     gray_zone_upper: float = 0.55
     min_retrieval_score_b: float = 0.55
     gray_zone_upper_b: float = 0.70
+    ollama_timeout_seconds: float = 120.0
 
     model_config = SettingsConfigDict(
         env_file=".env",

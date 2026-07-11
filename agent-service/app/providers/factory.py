@@ -1,14 +1,19 @@
+from functools import lru_cache
+
 from app.providers.base import EmbeddingProvider, LLMProvider
 from app.providers.ollama import OllamaProvider
 from app.settings import get_settings
 
 
+@lru_cache(maxsize=1)
 def _build_ollama_provider() -> OllamaProvider:
+    """Single shared Ollama client per process (avoids TCP churn per /ask)."""
     settings = get_settings()
     return OllamaProvider(
         base_url=settings.ollama_base_url,
         llm_model=settings.llm_model,
         embed_model=settings.embed_model,
+        timeout_seconds=settings.ollama_timeout_seconds,
     )
 
 

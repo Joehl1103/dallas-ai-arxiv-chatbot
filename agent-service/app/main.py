@@ -14,6 +14,7 @@ from app.metrics import record_cache, record_request, snapshot
 from app.settings import get_settings
 from app.system_metrics import get_gpu_metrics, get_system_metrics
 from app.agents.gate import Intent, classify_intent
+from app.vectorstore import list_indexed_papers
 
 app = FastAPI(title="ArXivRAG Backend")
 
@@ -80,6 +81,33 @@ def ingest(request: IngestRequest | None = None) -> dict[str, object]:
             arxiv_ids = request.arxiv_ids
         force = request.force
     return ingest_arxiv_ids(arxiv_ids, force=force)
+
+
+class PaperRecord(BaseModel):
+    arxiv_id: str
+    title: str
+
+
+class PapersResponse(BaseModel):
+    paper_count: int
+    arxiv_ids: list[str]
+    papers: list[PaperRecord]
+
+
+@app.get("/papers", response_model=PapersResponse)
+def list_papers() -> PapersResponse:
+    """
+    Indexed corpus snapshot for UI status (e.g. "3 papers indexed").
+
+    Read-only — no LLM. Uses the Method A `papers` collection.
+    """
+    papers = list_indexed_papers()
+    arxiv_ids = [paper["arxiv_id"] for paper in papers]
+    return PapersResponse(
+        paper_count=len(papers),
+        arxiv_ids=arxiv_ids,
+        papers=[PaperRecord(arxiv_id=p["arxiv_id"], title=p["title"]) for p in papers],
+    )
 
 
 class AskRequest(BaseModel):
