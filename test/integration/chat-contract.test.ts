@@ -68,6 +68,9 @@ describe("chat contract (repo integration)", () => {
       cost_usd: expect.any(Number),
     });
 
+    // A paper question comes back with at least one source.
+    expect(data.sources.length).toBeGreaterThan(0);
+
     // Each source item is shaped { n, title, section, text }.
     const firstSource = data.sources[0];
     expect(firstSource).toMatchObject({
