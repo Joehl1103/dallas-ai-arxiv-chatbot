@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+
+tone_instructions: ""
+
+early_access: false
+
+reviews:
+  profile: "chill"          # or "assertive" for stricter reviews
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false               # set true if you want the fun poem back
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+    - "!**/build/**"
+    - "!**/*.lock"
+    - "!**/qdrant_data/**"
+
+  path_instructions:
+    - path: "app-frontend/**/*.{ts,tsx}"
+      instructions: >
+        React + TypeScript frontend. Enforce proper typing (avoid `any`),
+        prefer functional components with hooks, ensure accessibility
+        attributes on interactive elements, and flag unused imports/props.
+
+    - path: "app-backend/**/*.{ts,js}"
+      instructions: >
+        Express orchestrator exposing POST /api/chat and POST /api/ingest.
+        Ensure request validation, consistent error handling/status codes,
+        and no leaking of internal errors to API responses.
+
+    - path: "agent-service/**/*.py"
+      instructions: >
+        FastAPI RAG engine (ingestion, Qdrant retrieval, LLM answers via Ollama).
+        Enforce type hints, prefer async endpoints where I/O bound, validate
+        Pydantic models for request/response schemas, and flag blocking calls
+        inside async functions.
+
+    - path: "test/integration/**"
+      instructions: >
+        Integration tests run against the real backend over HTTP. Ensure
+        tests clean up state (e.g., ingested documents) and don't depend on
+        execution order.
+
+  tools:
+    ruff:
+      enabled: true
+    eslint:
+      enabled: true
+    biome:
+      enabled: false
+    markdownlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  learnings:
+    scope: "auto"
+  code_guidelines:
+    enabled: true
+    filePatterns: []
