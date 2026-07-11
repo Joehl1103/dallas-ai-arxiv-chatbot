@@ -1,0 +1,583 @@
+commit 49d7bc05af5e398809562ecc5bc40b7022209bb1
+Author: Claude <noreply@anthropic.com>
+Date:   Sat Jul 11 03:24:34 2026 +0000
+
+    fix: surface a clear "Ollama unreachable" error instead of a generic chat failure
+    
+    When Ollama is not running, a chat turn failed with an opaque "Something went
+    wrong. Retry". The actionable cause was lost across three layers; this fixes
+    each so the user sees "Cannot reach the Ollama service. Make sure Ollama is
+    running (`ollama serve`)…".
+    
+    Agent service:
+    - Add ProviderUnavailableError raised at the Ollama boundary on connection
+      refusals/timeouts (both embed and generate paths).
+    - Register a FastAPI handler mapping it to a 503 with the actionable detail,
+      instead of the default 500 "Internal Server Error" that dropped the message.
+    
+    Backend:
+    - AgentServiceError now carries the upstream `detail` (FastAPI detail / network
+      reason) separately from the verbose log `message`.
+    - Map an agent 503 to a client 503 with the clean provider message and no
+      "ingest first" hint (which would only mislead here); other failures still 502.
+    
+    Frontend:
+    - api.ts parses the backend `{ error, hint }` body and throws that message.
+    - useChat stores it on the assistant message (new ChatMessage.error field);
+      the assistant bubble renders it in place of the generic line.
+    
+    Tests: agent 503 handler, backend 503 mapping, api body parsing, useChat error
+    capture, bubble rendering, and a repo-level integration test proving an
+    Ollama-down agent 503 reaches the browser as a clean 503 through the real
+    backend.
+    
+    Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01Q5jUQJavbCvHnWXnupWtnM
+
+diff --git a/agent-service/app/main.py b/agent-service/app/main.py
+index c3f4481..e9579ac 100644
+--- a/agent-service/app/main.py
++++ b/agent-service/app/main.py
+@@ -2,7 +2,9 @@ import time
+ 
+ from pydantic import BaseModel, Field
+ from fastapi import FastAPI, HTTPException, Request
++from fastapi.responses import JSONResponse
+ 
++from app.providers.errors import ProviderUnavailableError
+ from app.agents.qa import AskResult, answer_question, answer_question_sentence_window
+ from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
+ from app.agents.summarizer import PaperSummary, summarize_paper
+@@ -19,6 +21,19 @@ from app.vectorstore import list_indexed_papers
+ app = FastAPI(title="ArXivRAG Backend")
+ 
+ 
++@app.exception_handler(ProviderUnavailableError)
++async def _provider_unavailable_handler(
++    _request: Request, exc: ProviderUnavailableError
++) -> JSONResponse:
++    """Turn an unreachable LLM/embedding provider into a clear 503.
++
++    Without this, the connection error surfaces as an opaque 500 ("Internal
++    Server Error") and the actionable "start Ollama" message is lost before it
++    reaches the backend and UI.
++    """
++    return JSONResponse(status_code=503, content={"detail": str(exc)})
++
++
+ @app.middleware("http")
+ async def _metrics_middleware(request: Request, call_next):
+     """Time every request and record count/latency/error into the metrics collector."""
+diff --git a/agent-service/app/providers/errors.py b/agent-service/app/providers/errors.py
+new file mode 100644
+index 0000000..71b1b65
+--- /dev/null
++++ b/agent-service/app/providers/errors.py
+@@ -0,0 +1,12 @@
++"""Provider-boundary errors shared by the LLM/embedding backends."""
++from __future__ import annotations
++
++
++class ProviderUnavailableError(RuntimeError):
++    """The LLM/embedding provider (e.g. Ollama) could not be reached.
++
++    Raised at the provider boundary on connection refusals and timeouts so the
++    API layer can turn it into a clear 503 ("start Ollama") instead of an opaque
++    500. Subclasses RuntimeError to stay backwards compatible with callers that
++    previously caught RuntimeError.
++    """
+diff --git a/agent-service/app/providers/ollama.py b/agent-service/app/providers/ollama.py
+index 9d54834..f1bff17 100644
+--- a/agent-service/app/providers/ollama.py
++++ b/agent-service/app/providers/ollama.py
+@@ -6,6 +6,15 @@ import httpx
+ from ollama import Client
+ 
+ from app.providers.base import EmbeddingProvider, LLMProvider
++from app.providers.errors import ProviderUnavailableError
++
++# Shown to the user when Ollama cannot be reached. Kept identical across the
++# embedding and generation paths so the UI message is consistent.
++_OLLAMA_UNREACHABLE = (
++    "Cannot reach the Ollama service. Make sure Ollama is running "
++    "(`ollama serve`) with the required models pulled, and that "
++    "OLLAMA_BASE_URL points at it, then try again."
++)
+ 
+ 
+ def _is_network_error(exc: BaseException) -> bool:
+@@ -28,7 +37,12 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
+         self._embed_model = embed_model
+ 
+     def generate(self, prompt: str) -> str:
+-        response = self._client.generate(model=self._llm_model, prompt=prompt)
++        try:
++            response = self._client.generate(model=self._llm_model, prompt=prompt)
++        except Exception as exc:
++            if _is_network_error(exc):
++                raise ProviderUnavailableError(_OLLAMA_UNREACHABLE) from exc
++            raise
+         return str(response.get("response", "")).strip()
+ 
+     def embed(self, texts: list[str]) -> list[list[float]]:
+@@ -43,10 +57,7 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
+                 return embeddings
+         except Exception as exc:
+             if _is_network_error(exc):
+-                raise RuntimeError(
+-                    "Cannot reach Ollama for embeddings. "
+-                    "Check OLLAMA_BASE_URL and that `ollama serve` is running."
+-                ) from exc
++                raise ProviderUnavailableError(_OLLAMA_UNREACHABLE) from exc
+             # Fall through to compatibility API for older server/client pairs.
+ 
+         # Compatibility API for older client/server combinations.
+diff --git a/agent-service/tests/test_ask_flow.py b/agent-service/tests/test_ask_flow.py
+index 67e9f04..f3c6564 100644
+--- a/agent-service/tests/test_ask_flow.py
++++ b/agent-service/tests/test_ask_flow.py
+@@ -13,6 +13,7 @@ from __future__ import annotations
+ import pytest
+ 
+ from app.agents import qa
++from app.providers.errors import ProviderUnavailableError
+ from app.settings import get_settings
+ from tests.conftest import FakeLLM, make_chunk
+ 
+@@ -126,3 +127,21 @@ def test_ask_rejects_empty_query(client):
+     """The request contract requires a non-empty query."""
+     response = client.post("/ask", json={"query": ""})
+     assert response.status_code == 422
++
++
++def test_ollama_down_returns_503_with_actionable_message(client, monkeypatch):
++    """When the LLM/embedding provider is unreachable, /ask must return a clear
++    503 (not an opaque 500) so the message survives to the UI."""
++
++    def _unavailable(**kwargs):
++        raise ProviderUnavailableError(
++            "Cannot reach the Ollama service. Make sure Ollama is running "
++            "(`ollama serve`) with the required models pulled."
++        )
++
++    monkeypatch.setattr(qa, "retrieve_chunks", _unavailable)
++
++    response = client.post("/ask", json={"query": "How is DPR trained?"})
++
++    assert response.status_code == 503
++    assert "Ollama" in response.json()["detail"]
+diff --git a/app-backend/src/agent-client.ts b/app-backend/src/agent-client.ts
+index db3656b..8e21d2d 100644
+--- a/app-backend/src/agent-client.ts
++++ b/app-backend/src/agent-client.ts
+@@ -38,11 +38,16 @@ export interface AgentIngestResult {
+ // use that distinction to pick an error message.
+ export class AgentServiceError extends Error {
+   readonly status?: number
++  // The upstream, user-facing reason (FastAPI `detail` for HTTP errors, or the
++  // network failure reason when the agent is unreachable). `message` stays a
++  // verbose diagnostic for logs; `detail` is what the client should see.
++  readonly detail: string
+ 
+-  constructor(message: string, status?: number) {
++  constructor(message: string, status?: number, detail?: string) {
+     super(message)
+     this.name = "AgentServiceError"
+     this.status = status
++    this.detail = detail ?? message
+   }
+ }
+ 
+@@ -82,6 +87,8 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
+       const reason = error instanceof Error ? error.message : String(error)
+       throw new AgentServiceError(
+         `agent service unreachable at ${baseUrl}${path}: ${reason}`,
++        undefined,
++        "The RAG agent service is unreachable. Make sure it is running and try again.",
+       )
+     }
+ 
+@@ -101,6 +108,7 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
+       throw new AgentServiceError(
+         `agent service responded ${response.status} on ${path}: ${detail}`,
+         response.status,
++        detail,
+       )
+     }
+ 
+diff --git a/app-backend/src/server.test.ts b/app-backend/src/server.test.ts
+index deada2d..8c96de1 100644
+--- a/app-backend/src/server.test.ts
++++ b/app-backend/src/server.test.ts
+@@ -147,6 +147,28 @@ describe("backend routes", () => {
+       expect(response.body.hint).toMatch(/POST \/api\/ingest/)
+     })
+ 
++    test("maps an agent 503 to 503 with the provider message and no ingest hint", async () => {
++      const { app } = buildApp({
++        async ask() {
++          throw new AgentServiceError(
++            "agent service responded 503 on /ask: Cannot reach the Ollama service.",
++            503,
++            "Cannot reach the Ollama service. Make sure Ollama is running (`ollama serve`).",
++          )
++        },
++      })
++      const response = await request(app).post("/api/chat").send({ query: "hi" })
++
++      // A downstream-dependency outage surfaces as 503, not a generic 502.
++      expect(response.status).toBe(503)
++      // The client sees the clean provider message, not the verbose diagnostic.
++      expect(response.body.error).toBe(
++        "Cannot reach the Ollama service. Make sure Ollama is running (`ollama serve`).",
++      )
++      // The ingest hint would only mislead here — the corpus isn't the problem.
++      expect(response.body.hint).toBeUndefined()
++    })
++
+     test("maps a network failure to 502 with the ingest hint", async () => {
+       const { app } = buildApp({
+         async ask() {
+diff --git a/app-backend/src/server.ts b/app-backend/src/server.ts
+index 40e9009..d99b533 100644
+--- a/app-backend/src/server.ts
++++ b/app-backend/src/server.ts
+@@ -12,12 +12,20 @@ export interface AppDeps {
+   exchangeStore: ExchangeStore
+ }
+ 
+-// Translate a failed agent call into the HTTP error the client sees. A 502
+-// says "the upstream agent failed, not this server". Agent 5xx and network
+-// errors get the ingest hint because the most common cause during development
+-// is asking before any papers are in the vector database.
++// Translate a failed agent call into the HTTP error the client sees.
++//
++// A 503 from the agent means an upstream dependency it needs (Ollama) is down —
++// pass that through as a 503 with the agent's actionable message ("start
++// Ollama") and no ingest hint, which would only mislead. Every other agent
++// failure becomes a 502 ("the upstream agent failed, not this server"); agent
++// 5xx and network errors get the ingest hint because the most common cause
++// during development is asking before any papers are in the vector database.
+ function sendAgentError(response: Response, error: AgentServiceError, withIngestHint: boolean) {
+-  const body: ErrorResponse = { error: error.message }
++  if (error.status === 503) {
++    response.status(503).json({ error: error.detail } satisfies ErrorResponse)
++    return
++  }
++  const body: ErrorResponse = { error: error.detail }
+   if (withIngestHint && (error.status === undefined || error.status >= 500)) {
+     body.hint = "If no papers have been ingested yet, call POST /api/ingest first."
+   }
+diff --git a/app-frontend/src/components/chat-page/chat-page.test.tsx b/app-frontend/src/components/chat-page/chat-page.test.tsx
+index a4ce614..bd874d0 100644
+--- a/app-frontend/src/components/chat-page/chat-page.test.tsx
++++ b/app-frontend/src/components/chat-page/chat-page.test.tsx
+@@ -139,4 +139,28 @@ describe("ChatPage", () => {
+ 
+     expect(retryLast).toHaveBeenCalledOnce();
+   });
++
++  it("renders the backend failure message on an errored assistant message", () => {
++    vi.mocked(useChatModule.useChat).mockReturnValue({
++      messages: [
++        { id: "1", role: "user", content: "what is DPR?", status: "done" },
++        {
++          id: "2",
++          role: "assistant",
++          content: "",
++          status: "error",
++          error: "Cannot reach the Ollama service. Start `ollama serve`.",
++        },
++      ],
++      isSending: false,
++      sendMessage: vi.fn(),
++      retryLast: vi.fn(),
++    });
++
++    render(<ChatPage />, { wrapper: MemoryRouter });
++
++    expect(
++      screen.getByText(/Cannot reach the Ollama service/),
++    ).toBeInTheDocument();
++  });
+ });
+diff --git a/app-frontend/src/components/chat-page/chat-turn/assistant-bubble/index.tsx b/app-frontend/src/components/chat-page/chat-turn/assistant-bubble/index.tsx
+index 9d9fd9b..76f76e0 100644
+--- a/app-frontend/src/components/chat-page/chat-turn/assistant-bubble/index.tsx
++++ b/app-frontend/src/components/chat-page/chat-turn/assistant-bubble/index.tsx
+@@ -38,11 +38,12 @@ export default function AssistantBubble({
+         {/* Answer text, or the animated typing indicator while pending */}
+         {message.status === "pending" ? <TypingIndicator /> : message.content}
+ 
+-        {/* Error state: inline message + Retry button */}
++        {/* Error state: the backend's message (e.g. "Cannot reach the Ollama
++            service. …") + Retry button, falling back to a generic line. */}
+         {isError && (
+           <div className="mt-2">
+             <span className="text-sm text-destructive">
+-              Something went wrong.{" "}
++              {message.error ?? "Something went wrong."}{" "}
+             </span>
+             <Button variant="ghost" size="sm" onClick={onRetry}>
+               Retry
+diff --git a/app-frontend/src/hooks/use-chat.test.ts b/app-frontend/src/hooks/use-chat.test.ts
+index 1aef403..6ed732d 100644
+--- a/app-frontend/src/hooks/use-chat.test.ts
++++ b/app-frontend/src/hooks/use-chat.test.ts
+@@ -62,8 +62,10 @@ describe("useChat", () => {
+     });
+   });
+ 
+-  it("marks the assistant message as error on failure", async () => {
+-    vi.mocked(api.askApi).mockRejectedValue(new Error("Failed to fetch"));
++  it("marks the assistant message as error and keeps the failure message", async () => {
++    vi.mocked(api.askApi).mockRejectedValue(
++      new Error("Cannot reach the Ollama service. Make sure Ollama is running."),
++    );
+     const { result } = renderHook(() => useChat());
+ 
+     await act(async () => {
+@@ -72,6 +74,10 @@ describe("useChat", () => {
+ 
+     await waitFor(() => {
+       expect(result.current.messages[1].status).toBe("error");
++      // The backend's actionable message is preserved for the UI to render.
++      expect(result.current.messages[1].error).toBe(
++        "Cannot reach the Ollama service. Make sure Ollama is running.",
++      );
+     });
+   });
+ 
+diff --git a/app-frontend/src/hooks/use-chat.ts b/app-frontend/src/hooks/use-chat.ts
+index e6ad7be..bd094b4 100644
+--- a/app-frontend/src/hooks/use-chat.ts
++++ b/app-frontend/src/hooks/use-chat.ts
+@@ -56,8 +56,14 @@ export function useChat() {
+           sources: response.sources,
+           status: "done",
+         });
+-      } catch {
+-        patchMessage(assistantId, { status: "error" });
++      } catch (error) {
++        // Surface the backend's message (e.g. "Cannot reach the Ollama
++        // service. …") so the user sees what to fix, not a generic error.
++        const message =
++          error instanceof Error && error.message.trim() !== ""
++            ? error.message
++            : "Something went wrong.";
++        patchMessage(assistantId, { status: "error", error: message });
+       } finally {
+         setIsSending(false);
+       }
+@@ -103,6 +109,7 @@ export function useChat() {
+       content: "",
+       status: "pending",
+       sources: undefined,
++      error: undefined,
+     });
+     await runSend(query, historyToSend, assistantMessage.id);
+   }, [messages, runSend, patchMessage]);
+diff --git a/app-frontend/src/lib/api.test.ts b/app-frontend/src/lib/api.test.ts
+index f98cff9..aa1f90e 100644
+--- a/app-frontend/src/lib/api.test.ts
++++ b/app-frontend/src/lib/api.test.ts
+@@ -75,6 +75,29 @@ describe("askApi", () => {
+     await expect(askApi(sampleRequest)).rejects.toThrow();
+   });
+ 
++  it("surfaces the backend error message from the response body", async () => {
++    vi.mocked(fetch).mockResolvedValue(
++      jsonResponse(
++        { error: "Cannot reach the Ollama service. Start `ollama serve`." },
++        503,
++      ),
++    );
++
++    await expect(askApi(sampleRequest)).rejects.toThrow(
++      "Cannot reach the Ollama service. Start `ollama serve`.",
++    );
++  });
++
++  it("appends the hint to the error message when present", async () => {
++    vi.mocked(fetch).mockResolvedValue(
++      jsonResponse({ error: "Agent failed.", hint: "Ingest papers first." }, 502),
++    );
++
++    await expect(askApi(sampleRequest)).rejects.toThrow(
++      "Agent failed. Ingest papers first.",
++    );
++  });
++
+   it("lets network errors propagate", async () => {
+     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+ 
+diff --git a/app-frontend/src/lib/api.ts b/app-frontend/src/lib/api.ts
+index 2cb73d4..25e38e5 100644
+--- a/app-frontend/src/lib/api.ts
++++ b/app-frontend/src/lib/api.ts
+@@ -10,6 +10,24 @@ import type {
+ export const API_BASE_URL: string =
+   import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+ 
++// Turn a non-OK backend response into an Error carrying a user-facing message.
++// The backend sends `{ error, hint }` (see ErrorResponse) — e.g. when Ollama is
++// down it's "Cannot reach the Ollama service. …". Surface that verbatim so the
++// UI can show it instead of a generic "something went wrong". Falls back to the
++// status code if the body is missing or not the expected shape.
++async function errorFromResponse(response: Response): Promise<Error> {
++  try {
++    const body = (await response.json()) as { error?: unknown; hint?: unknown };
++    if (typeof body.error === "string" && body.error.trim() !== "") {
++      const hint = typeof body.hint === "string" ? ` ${body.hint}` : "";
++      return new Error(`${body.error}${hint}`);
++    }
++  } catch {
++    // Non-JSON or empty body — fall back to the status line below.
++  }
++  return new Error(`Backend responded with status ${response.status}`);
++}
++
+ // Sends one chat turn to the backend and returns the parsed response body.
+ // The backend returns a single buffered JSON object (not a stream), so we read
+ // and parse it here. Throws on a non-OK response; network errors propagate to
+@@ -26,7 +44,7 @@ export async function askApi(
+   });
+ 
+   if (!response.ok) {
+-    throw new Error(`Backend responded with status ${response.status}`);
++    throw await errorFromResponse(response);
+   }
+ 
+   const data: AskResponse = await response.json();
+@@ -49,7 +67,7 @@ export async function ingestApi(
+   });
+ 
+   if (!response.ok) {
+-    throw new Error(`Backend responded with status ${response.status}`);
++    throw await errorFromResponse(response);
+   }
+ 
+   const data: IngestResponse = await response.json();
+diff --git a/app-frontend/src/lib/types.ts b/app-frontend/src/lib/types.ts
+index 5cff9d2..3474c0e 100644
+--- a/app-frontend/src/lib/types.ts
++++ b/app-frontend/src/lib/types.ts
+@@ -29,6 +29,7 @@ export interface ChatMessage {
+   content: string;
+   status?: "pending" | "done" | "error";
+   sources?: Source[];
++  error?: string; // user-facing failure message, set when status is "error"
+ }
+ 
+ // The request body sent to the backend POST /api/chat endpoint.
+diff --git a/test/integration/chat-error-contract.test.ts b/test/integration/chat-error-contract.test.ts
+new file mode 100644
+index 0000000..90fc375
+--- /dev/null
++++ b/test/integration/chat-error-contract.test.ts
+@@ -0,0 +1,60 @@
++// Repo-level integration test for the chat *error* contract.
++//
++// Proves that when the agent service fails because its LLM/embedding provider
++// (Ollama) is unreachable, the real backend surfaces a clean, actionable
++// message to the browser — a 503 with the "start Ollama" text — rather than an
++// opaque 502 "something went wrong". This is the exact path a user hits when
++// Ollama is not running locally.
++
++import { describe, it, expect, beforeAll, afterAll } from "vitest";
++import { startBackend, type RunningBackend } from "./helpers/backend";
++import { startFakeAgent, type RunningFakeAgent } from "./helpers/fake-agent";
++
++const TEST_PORT = 4125;
++
++const OLLAMA_DOWN_DETAIL =
++  "Cannot reach the Ollama service. Make sure Ollama is running " +
++  "(`ollama serve`) with the required models pulled, and that " +
++  "OLLAMA_BASE_URL points at it, then try again.";
++
++describe("chat error contract (repo integration)", () => {
++  let fakeAgent: RunningFakeAgent;
++  let backend: RunningBackend;
++
++  // The fake agent responds to /ask with a 503 + FastAPI-shaped { detail },
++  // mirroring the agent's ProviderUnavailableError handler when Ollama is down.
++  beforeAll(async () => {
++    fakeAgent = await startFakeAgent({
++      askStatus: 503,
++      askDetail: OLLAMA_DOWN_DETAIL,
++    });
++    backend = await startBackend(TEST_PORT, { AGENT_SERVICE_URL: fakeAgent.baseUrl });
++  });
++
++  afterAll(async () => {
++    if (backend) {
++      await backend.stop();
++    }
++    if (fakeAgent) {
++      await fakeAgent.stop();
++    }
++  });
++
++  it("surfaces an Ollama-down agent 503 as a 503 with the actionable message", async () => {
++    const response = await fetch(`${backend.baseUrl}/api/chat`, {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ query: "What is DPR?", history: [], user_id: "anon" }),
++    });
++
++    // A downstream-dependency outage is a 503, not a generic 502.
++    expect(response.status).toBe(503);
++
++    const data = await response.json();
++    // The browser receives the clean, actionable provider message...
++    expect(data.error).toBe(OLLAMA_DOWN_DETAIL);
++    expect(data.error).toMatch(/Ollama/);
++    // ...and NOT the misleading "ingest papers first" hint.
++    expect(data.hint).toBeUndefined();
++  });
++});
+diff --git a/test/integration/helpers/fake-agent.ts b/test/integration/helpers/fake-agent.ts
+index c8f2fa3..3808b16 100644
+--- a/test/integration/helpers/fake-agent.ts
++++ b/test/integration/helpers/fake-agent.ts
+@@ -73,8 +73,18 @@ export interface RunningFakeAgent {
+   stop: () => Promise<void>;
+ }
+ 
++// Options to simulate agent-side failures. `askStatus` + `askDetail` make /ask
++// respond like the real agent's error path — e.g. a 503 with a FastAPI
++// `{ detail }` body when Ollama is unreachable.
++export interface FakeAgentOptions {
++  askStatus?: number;
++  askDetail?: string;
++}
++
+ // Start the fake agent on an ephemeral port and resolve once it is listening.
+-export function startFakeAgent(): Promise<RunningFakeAgent> {
++export function startFakeAgent(
++  options: FakeAgentOptions = {},
++): Promise<RunningFakeAgent> {
+   return new Promise(function executor(resolve, reject) {
+     const server = http.createServer(function handle(request, response) {
+       if (request.method === "POST" && request.url === "/ask") {
+@@ -85,13 +95,19 @@ export function startFakeAgent(): Promise<RunningFakeAgent> {
+           raw += chunk;
+         });
+         request.on("end", () => {
++          response.setHeader("Content-Type", "application/json");
++          // Simulated failure: reply with a FastAPI-shaped error body.
++          if (options.askStatus && options.askStatus >= 400) {
++            response.statusCode = options.askStatus;
++            response.end(JSON.stringify({ detail: options.askDetail ?? "error" }));
++            return;
++          }
+           let query = "";
+           try {
+             query = String(JSON.parse(raw || "{}").query ?? "");
+           } catch {
+             query = "";
+           }
+-          response.setHeader("Content-Type", "application/json");
+           const result = isGreeting(query) ? FAKE_GREETING_RESULT : FAKE_ASK_RESULT;
+           response.end(JSON.stringify(result));
+         });

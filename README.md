@@ -77,7 +77,16 @@ The project follows a three-layer test pyramid:
 | Layer           | Where                                    | Boundary                                             | How to run                           |
 | --------------- | ---------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
 | **Unit**        | `app-frontend/src/**`, `app-backend/src/**` | one function, I/O mocked                             | `cd app-frontend && npm test` / `cd app-backend && npm test` |
+| **Agent (Python)** | `agent-service/tests/`                | `/ask` + `/papers` via FastAPI's `TestClient`, retriever/LLM faked | `cd agent-service && make test` |
 | **Integration** | `test/integration/`                      | whole workflow via the real backend, HTTP over a socket | `npm run test:integration` (repo root) |
+
+All four CI jobs run automatically on every push and pull request via
+`.github/workflows/ci.yml` (frontend and backend each get their own job, so the
+three test layers above map to four jobs). Every suite is hermetic — no Ollama,
+Qdrant, or network — so CI stays fast and deterministic.
+
+The agent-service pytest suite exercises the `/ask` pipeline with the retriever
+and LLM faked, so it runs without Ollama or Qdrant.
 
 The integration suite spawns the real Express backend as a subprocess (on a
 configurable `PORT`) pointed at a fake in-process agent service, and asserts

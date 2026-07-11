@@ -1,0 +1,313 @@
+commit 68157ba1edbc410c0991afc9e087d99cab057d08
+Author: Claude <noreply@anthropic.com>
+Date:   Sat Jul 11 02:10:26 2026 +0000
+
+    test(ci): add whole-app CI plus agent-service pytest suite and greeting-flow coverage
+    
+    Adds a GitHub Actions CI workflow (.github/workflows/ci.yml) that validates
+    every package hermetically (no Ollama/Qdrant/network):
+    - frontend: lint, vitest, build
+    - backend: vitest
+    - integration: repo-level frontend<->backend<->agent contract suite
+    - agent-service: new pytest suite
+    
+    New agent-service pytest suite (agent-service/tests/) covers the two
+    user-facing flows and the PR #36 gates:
+    - greeting/generic message -> generic reply, no sources, no retrieval/LLM call
+    - paper question -> grounded answer with citation sources
+    - Gate 2 out-of-corpus and gray-zone refusals (no LLM call)
+    - empty-retrieval and empty-query handling
+    - GET /papers corpus snapshot
+    
+    Extends the integration fake agent to mirror the agent's Gate 1 so the
+    repo-level contract test asserts both flows through the real backend:
+    greetings come back with an empty sources array, questions with sources.
+    
+    Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01Q5jUQJavbCvHnWXnupWtnM
+
+diff --git a/agent-service/tests/test_ask_flow.py b/agent-service/tests/test_ask_flow.py
+new file mode 100644
+index 0000000..67e9f04
+--- /dev/null
++++ b/agent-service/tests/test_ask_flow.py
+@@ -0,0 +1,128 @@
++"""End-to-end `/ask` behavior for the two user-facing flows:
++
++1. A generic/greeting message returns a generic response with **no** sources
++   (short-circuits before retrieval and the LLM).
++2. A paper question returns an answer **with sources** (retrieval + grounded
++   generation), and low-confidence retrieval is refused rather than answered.
++
++The retriever and LLM are faked (see conftest.py) so these run without Ollama
++or Qdrant.
++"""
++from __future__ import annotations
++
++import pytest
++
++from app.agents import qa
++from app.settings import get_settings
++from tests.conftest import FakeLLM, make_chunk
++
++
++# --- Flow 1: generic message -> generic response, no sources -----------------
++
++
++@pytest.mark.parametrize("greeting", ["hi", "hello", "thanks!", "hey there"])
++def test_greeting_returns_generic_response_without_sources(client, greeting):
++    response = client.post("/ask", json={"query": greeting})
++
++    assert response.status_code == 200
++    body = response.json()
++    assert "research paper assistant" in body["answer"].lower()
++    assert body["sources"] == []
++
++
++def test_greeting_does_not_call_retriever_or_llm(client, monkeypatch):
++    """The greeting path must never touch retrieval or the LLM."""
++
++    def _boom(*args, **kwargs):  # pragma: no cover - fails the test if reached
++        raise AssertionError("greeting path should not retrieve or call the LLM")
++
++    monkeypatch.setattr(qa, "retrieve_chunks", _boom)
++    monkeypatch.setattr(qa, "get_llm", _boom)
++
++    response = client.post("/ask", json={"query": "hello"})
++
++    assert response.status_code == 200
++    assert response.json()["sources"] == []
++
++
++# --- Flow 2: paper question -> answer with sources ---------------------------
++
++
++def test_paper_question_returns_answer_with_sources(client, monkeypatch):
++    fake_llm = FakeLLM("DPR is trained with a contrastive dual-encoder loss [1].")
++    # A confident retrieval hit (score above the gray-zone upper bound).
++    monkeypatch.setattr(qa, "retrieve_chunks", lambda **kwargs: [make_chunk(0.82)])
++    monkeypatch.setattr(qa, "get_llm", lambda: fake_llm)
++
++    response = client.post("/ask", json={"query": "How is DPR trained?"})
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["answer"] == "DPR is trained with a contrastive dual-encoder loss [1]."
++
++    assert len(body["sources"]) == 1
++    source = body["sources"][0]
++    # The citation shape the frontend/backend contract depends on.
++    assert source["n"] == 1
++    assert source["title"] == "Dense Passage Retrieval for Open-Domain Question Answering"
++    assert source["arxiv_id"] == "2004.04906"
++    assert source["section"] == "Method"
++    assert source["text"]
++    assert source["chunk_id"] == "chunk-1"
++
++    # The LLM was actually invoked with a grounded prompt containing the context.
++    assert fake_llm.prompts, "expected the LLM to be called for a real question"
++    assert "[1]" in fake_llm.prompts[0]
++
++
++def test_low_score_question_is_refused_without_sources(client, monkeypatch):
++    """Gate 2: below min_retrieval_score -> out-of-corpus refusal, no LLM call."""
++    fake_llm = FakeLLM()
++    settings = get_settings()
++    monkeypatch.setattr(
++        qa, "retrieve_chunks", lambda **kwargs: [make_chunk(settings.min_retrieval_score - 0.1)]
++    )
++    monkeypatch.setattr(qa, "get_llm", lambda: fake_llm)
++
++    response = client.post("/ask", json={"query": "What is the best pizza topping?"})
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["sources"] == []
++    assert "doesn't seem to be covered" in body["answer"]
++    assert fake_llm.prompts == [], "refused questions must not call the LLM"
++
++
++def test_gray_zone_question_is_refused_without_sources(client, monkeypatch):
++    """Gate 2: score in [min, gray_upper) -> weak-match refusal, no LLM call."""
++    fake_llm = FakeLLM()
++    settings = get_settings()
++    gray_score = (settings.min_retrieval_score + settings.gray_zone_upper) / 2
++    monkeypatch.setattr(qa, "retrieve_chunks", lambda **kwargs: [make_chunk(gray_score)])
++    monkeypatch.setattr(qa, "get_llm", lambda: fake_llm)
++
++    response = client.post("/ask", json={"query": "How do transformers work?"})
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["sources"] == []
++    assert "weak match" in body["answer"]
++    assert fake_llm.prompts == []
++
++
++def test_empty_retrieval_returns_no_context_message(client, monkeypatch):
++    monkeypatch.setattr(qa, "retrieve_chunks", lambda **kwargs: [])
++    monkeypatch.setattr(qa, "get_llm", lambda: FakeLLM())
++
++    response = client.post("/ask", json={"query": "Something not in the corpus at all?"})
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["sources"] == []
++    assert "could not find relevant context" in body["answer"]
++
++
++def test_ask_rejects_empty_query(client):
++    """The request contract requires a non-empty query."""
++    response = client.post("/ask", json={"query": ""})
++    assert response.status_code == 422
+diff --git a/agent-service/tests/test_gate.py b/agent-service/tests/test_gate.py
+new file mode 100644
+index 0000000..13f1ae7
+--- /dev/null
++++ b/agent-service/tests/test_gate.py
+@@ -0,0 +1,27 @@
++"""Gate 1 intent classification (agent-service/app/agents/gate.py)."""
++from __future__ import annotations
++
++import pytest
++
++from app.agents.gate import Intent, classify_intent
++
++
++@pytest.mark.parametrize(
++    "text",
++    ["hi", "hello there", "thanks!", "hey", "goodbye", "yo"],
++)
++def test_greetings_classify_as_greeting(text: str) -> None:
++    assert classify_intent(text) is Intent.GREETING
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        "How is DPR trained?",
++        "hierarchical retrieval methods?",
++        "hi, can you explain how DPR is trained?",  # greeting word but a real question
++        "What datasets does RAG use",
++    ],
++)
++def test_questions_classify_as_question(text: str) -> None:
++    assert classify_intent(text) is Intent.QUESTION
+diff --git a/test/integration/chat-contract.test.ts b/test/integration/chat-contract.test.ts
+index 6bf7c14..2fa736b 100644
+--- a/test/integration/chat-contract.test.ts
++++ b/test/integration/chat-contract.test.ts
+@@ -39,6 +39,8 @@ describe("chat contract (repo integration)", () => {
+     }
+   });
+ 
++  // Flow 2 (paper question -> answer with sources): the user asks about a
++  // paper and gets an answer plus citation chips.
+   it("POST /api/chat returns 200 with the agreed response shape", async () => {
+     const requestBody = {
+       query: "What is dense passage retrieval?",
+@@ -68,6 +70,9 @@ describe("chat contract (repo integration)", () => {
+       cost_usd: expect.any(Number),
+     });
+ 
++    // A paper question comes back with at least one source.
++    expect(data.sources.length).toBeGreaterThan(0);
++
+     // Each source item is shaped { n, title, section, text }.
+     const firstSource = data.sources[0];
+     expect(firstSource).toMatchObject({
+@@ -78,6 +83,24 @@ describe("chat contract (repo integration)", () => {
+     });
+   });
+ 
++  // Flow 1 (generic message -> generic response): a greeting gets a plain
++  // answer with an empty sources array, exactly as the frontend renders it
++  // (no citation chips).
++  it("POST /api/chat answers a greeting with a generic reply and no sources", async () => {
++    const response = await fetch(`${backend.baseUrl}/api/chat`, {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ query: "hi", history: [], user_id: "anon" }),
++    });
++
++    expect(response.status).toBe(200);
++
++    const data = await response.json();
++    expect(typeof data.answer).toBe("string");
++    expect(data.answer.length).toBeGreaterThan(0);
++    expect(data.sources).toEqual([]);
++  });
++
+   it("POST /api/chat mints a distinct trace_id per exchange", async () => {
+     async function askOnce(): Promise<string> {
+       const response = await fetch(`${backend.baseUrl}/api/chat`, {
+diff --git a/test/integration/helpers/fake-agent.ts b/test/integration/helpers/fake-agent.ts
+index 5ff4507..c8f2fa3 100644
+--- a/test/integration/helpers/fake-agent.ts
++++ b/test/integration/helpers/fake-agent.ts
+@@ -23,6 +23,39 @@ export const FAKE_ASK_RESULT = {
+   ],
+ };
+ 
++// A canned /ask result for a greeting / generic message, mirroring the real
++// agent's Gate 1 (agent-service/app/agents/gate.py + main.py): a generic reply
++// with NO sources, short-circuiting before retrieval.
++export const FAKE_GREETING_RESULT = {
++  answer:
++    "Hello! I'm your research paper assistant. I can answer questions about the " +
++    "papers in your library, with citations to the exact sections.",
++  sources: [],
++};
++
++// Greeting heuristic mirroring the agent's Gate 1: a short, non-question
++// message containing a greeting word gets the generic reply.
++const GREETING_WORDS = new Set([
++  "hi",
++  "hello",
++  "hey",
++  "thanks",
++  "thank",
++  "bye",
++  "goodbye",
++  "yo",
++  "greetings",
++]);
++
++function isGreeting(query: string): boolean {
++  const text = query.trim().toLowerCase();
++  if (text.length >= 50 || text.includes("?")) {
++    return false;
++  }
++  const words = text.split(/\s+/).map((w) => w.replace(/^[^\w]+|[^\w]+$/g, ""));
++  return words.some((w) => GREETING_WORDS.has(w));
++}
++
+ // A canned /ingest result, shaped like the agent's ingest pipeline summary.
+ export const FAKE_INGEST_RESULT = {
+   requested: ["2004.04906"],
+@@ -45,8 +78,23 @@ export function startFakeAgent(): Promise<RunningFakeAgent> {
+   return new Promise(function executor(resolve, reject) {
+     const server = http.createServer(function handle(request, response) {
+       if (request.method === "POST" && request.url === "/ask") {
+-        response.setHeader("Content-Type", "application/json");
+-        response.end(JSON.stringify(FAKE_ASK_RESULT));
++        // Read the body so we can branch on greeting vs. real question, just
++        // like the agent's Gate 1 does.
++        let raw = "";
++        request.on("data", (chunk) => {
++          raw += chunk;
++        });
++        request.on("end", () => {
++          let query = "";
++          try {
++            query = String(JSON.parse(raw || "{}").query ?? "");
++          } catch {
++            query = "";
++          }
++          response.setHeader("Content-Type", "application/json");
++          const result = isGreeting(query) ? FAKE_GREETING_RESULT : FAKE_ASK_RESULT;
++          response.end(JSON.stringify(result));
++        });
+         return;
+       }
+       if (request.method === "POST" && request.url === "/ingest") {

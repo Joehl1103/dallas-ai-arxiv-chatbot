@@ -1,0 +1,93 @@
+name: CI
+
+# Validate every package on push and PR: the two Node apps, the repo-level
+# integration suite, and the Python agent service. All suites are hermetic —
+# no Ollama, no Qdrant, no network — so CI stays fast and deterministic.
+on:
+  push:
+  pull_request:
+
+# Least privilege: the jobs only read the checked-out code (lint/test/build).
+# They never push, comment, or open PRs, so the token needs nothing more.
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same ref to save CI minutes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint · test · build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    name: Backend (test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app-backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  integration:
+    name: Integration (frontend↔backend↔agent contract)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # The integration suite spawns the real backend as a subprocess, so its
+      # dependencies must be installed too.
+      - name: Install root deps
+        run: npm ci
+      - name: Install backend deps
+        run: npm ci
+        working-directory: app-backend
+      - name: Run integration suite
+        run: npm run test:integration
+
+  agent-service:
+    name: Agent service (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: agent-service/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Run pytest (hermetic — no Ollama/Qdrant)
+        run: python -m pytest
