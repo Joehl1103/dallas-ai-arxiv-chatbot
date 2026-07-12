@@ -3,7 +3,8 @@ import time
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
 
-from app.agents.qa import AskResult, answer_question, answer_question_sentence_window
+from agentic_rag.invoke import AgentSkippedRagError, ask_via_graph
+from app.agents.qa import AskResult, answer_question_sentence_window
 from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
 from app.agents.summarizer import PaperSummary, summarize_paper
 from app.evaluation.compare import CompareEvalResult, run_method_comparison
@@ -123,23 +124,27 @@ class AskRequest(BaseModel):
 @app.post("/ask", response_model=AskResult)
 def ask(request: AskRequest) -> AskResult:
     """
-    Method A ask endpoint.
+    Agentic ask endpoint — routes through the Deep Agent graph
+    (agentic_rag.invoke.ask_via_graph) instead of the linear pipeline.
+
+    The greeting gate (Gate 1) lives inside ask_via_graph, so this route
+    does not need its own greeting branch.
 
     Example request:
         {"query":"What problem does this paper solve?","k":5,"arxiv_id":"2004.04906"}
+
+    If the graph finishes without producing a valid answer_corpus_question
+    tool result, ask_via_graph raises AgentSkippedRagError. We do NOT fall
+    back to the linear pipeline in that case — we fail loudly with a 502 so
+    a misbehaving agent is visible instead of silently masked.
     """
-    if classify_intent(request.query) is Intent.GREETING:
-        return AskResult(
-            answer=(
-                "Hello! I'm your research paper assistant. "
-                "I can answer questions about the papers in your library, "
-                "with citations to the exact sections. "
-                
-            ),
-            sources=[],
+    try:
+        return ask_via_graph(request.query, k=request.k, arxiv_id=request.arxiv_id)
+    except AgentSkippedRagError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Agent did not answer via the corpus RAG tool: {error}",
         )
-    return answer_question(query=request.query, k=request.k, arxiv_id=request.arxiv_id)
-    
 
 
 @app.post("/ingest/sentence-window")
