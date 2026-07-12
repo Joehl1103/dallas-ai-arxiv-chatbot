@@ -30,6 +30,13 @@ ollama pull nomic-embed-text
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+`POST /ask` is agentic: it routes through a Deep Agent graph
+(`agentic_rag/agent.py`, invoked via `agentic_rag/invoke.py`) that decides
+when to call the corpus RAG tool, rather than calling the retrieval
+pipeline directly. See `agentic_rag/README.md` for how that graph is put
+together. `POST /ask/sentence-window` is unchanged — it still calls the
+linear pipeline directly (Method B, for comparison against Method A).
+
 ## 5) Test health endpoint
 
 Open:
@@ -68,15 +75,10 @@ streamlit run metrics_dashboard.py
 Shows request latency, cache hit rate, CPU/RAM/GPU, and corpus analytics
 (`GET /analytics/usage`, `GET /analytics/corpus`).
 
-## Optional: Agentic RAG experiment (port 8001)
+## Agentic RAG (agentic_rag/)
 
-Standalone Deep Agent prototype — separate from production `app/main.py`.
-See `agentic_rag/README.md` for setup. Quick start:
-
-```powershell
-cd agent-service
-pip install -r agentic_rag\requirements-agentic.txt
-python -m agentic_rag
-```
-
-Swagger: http://localhost:8001/docs
+`POST /ask` on port 8000 is the Deep Agent graph — there is no separate
+standalone server anymore. `deepagents`, `langchain`, `langchain-ollama`,
+and `langchain-core` are installed as part of `requirements.txt` (step 1
+above); no extra install step is needed. See `agentic_rag/README.md` for
+how the graph, tools, and skills are assembled.

@@ -8,7 +8,7 @@ A RAG chatbot over a seeded ArXiv corpus, split into three independent packages 
 
 - `app-frontend/` — Vite + React 19 + TypeScript chat UI (Tailwind v4, shadcn, Geist font)
 - `app-backend/` — Express 5 + TypeScript orchestrator on port 3001
-- `agent-service/` — **Python** FastAPI RAG engine on port 8000 (ingestion, embedded Qdrant, Ollama LLM/embeddings)
+- `agent-service/` — **Python** FastAPI RAG engine on port 8000 (ingestion, embedded Qdrant, Ollama LLM/embeddings). `POST /ask` is agentic: a Deep Agent graph (`agentic_rag/`) decides when to call the corpus RAG tool, rather than the pipeline being called directly.
 - `test/integration/` — cross-service tests that run the real backend over HTTP
 
 ## Commands
@@ -58,6 +58,8 @@ Without Docker: four terminals — Ollama, agent (uvicorn :8000), backend (:3001
 
 Request flow: browser → frontend (`VITE_API_URL`, default `http://localhost:3001`) → backend `POST /api/chat` → agent `POST /ask` (`AGENT_SERVICE_URL`, default `http://localhost:8000`) → Ollama (LLM + embeddings) + embedded Qdrant (`agent-service/qdrant_data/`, gitignored; a named volume under Compose). Under Compose, server-to-server URLs use service names (`http://agent:8000`), but `VITE_API_URL` stays `localhost` because the browser calls it from the host.
 
+`POST /ask` is served by a Deep Agent graph (`agent-service/agentic_rag/`, invoked via `ask_via_graph`), not by calling the retrieval pipeline directly — the model decides when to call the corpus RAG tool. If the graph finishes without a valid tool result, the agent service returns HTTP 502 rather than silently falling back to the linear pipeline. `POST /ask/sentence-window` still calls the linear pipeline directly (Method B, kept for comparison).
+
 ### Contract between services
 
 - Backend → frontend: `{ answer, sources[], usage, trace_id }` (`AskResponse` in each package's `types.ts`). Agent errors become a **502** with an "ingest first" hint for 5xx/network failures.
@@ -72,9 +74,11 @@ Request flow: browser → frontend (`VITE_API_URL`, default `http://localhost:30
 
 `ChatPage` (in `src/components/chat-page/`) → `useChat` hook (message state, optimistic updates, pending placeholder patched in place, error/Retry state) → `lib/api.ts` (the only fetch call site). Page components live in per-page folders (`chat-page/`, `ingest-page/`) with an `index.tsx` plus sub-components. `lib/types.ts` mirrors the backend contract.
 
-### Agent service structure (`agent-service/app/`)
+### Agent service structure (`agent-service/`)
 
-`main.py` (routes + metrics middleware) → `agents/` (qa, summarizer, retrievers), `ingest/` (arxiv loader → section splitter → pipeline), `providers/` (Ollama behind a factory), `vectorstore.py` (Qdrant), `settings.py` (pydantic-settings from `.env`).
+`app/main.py` (routes + metrics middleware) → `app/agents/` (qa, summarizer, retrievers), `app/ingest/` (arxiv loader → section splitter → pipeline), `app/providers/` (Ollama behind a factory), `app/vectorstore.py` (Qdrant), `app/settings.py` (pydantic-settings from `.env`).
+
+`agentic_rag/` sits in front of `app/agents/qa.py` for `POST /ask`: `agent.py` assembles the Deep Agent graph (`deepagents.create_deep_agent`), `tools/corpus_qa.py` wraps `app/agents/qa.answer_question` as a `@tool`, and `invoke.py` (`ask_via_graph`) adapts a graph run back into the `AskResult` shape, owns the greeting gate, and raises `AgentSkippedRagError` (→ HTTP 502 in `main.py`) if the graph never calls the RAG tool.
 
 ### Test layers
 

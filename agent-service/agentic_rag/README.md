@@ -1,44 +1,53 @@
-# agentic_rag — Standalone Deep Agent service
+# agentic_rag — Deep Agent graph behind production POST /ask
 
-**Completely separate** from production `app/main.py`. Nothing here is wired into PR #36 or Joehl's integration unless you choose to point at it.
+`app/main.py`'s `POST /ask` (port 8000) is served by the Deep Agent graph
+assembled here, not by calling the retrieval pipeline directly. There is no
+separate standalone service — the `:8001` experiment server has been
+removed now that this graph is the production path.
 
 ## Architecture
 
 ```
-Production (unchanged)              Standalone experiment
-─────────────────────              ─────────────────────
-app/main.py  :8000                 agentic_rag/server.py  :8001
-POST /ask → pipeline               POST /ask → Deep Agent graph
-Joehl / Docker / PR #36            Local only, your machine
+app/main.py  POST /ask  (:8000)
+        │
+        ▼
+agentic_rag/invoke.py   ask_via_graph()
+        │  Gate 1 (greeting) short-circuits here
+        ▼
+agentic_rag/agent.py    graph.invoke(...)
+        │  model decides whether/how to call the tool
+        ▼
+agentic_rag/tools/corpus_qa.py   answer_corpus_question (@tool)
+        │  wraps the existing linear pipeline
+        ▼
+app/agents/qa.py        answer_question()  (retrieval + gates + LLM synthesis)
 ```
 
-## One-time setup
+If the graph finishes a run without a valid `answer_corpus_question` tool
+result (e.g. the model tried to answer from memory instead of calling the
+tool), `ask_via_graph` raises `AgentSkippedRagError` and `POST /ask` returns
+HTTP 502. There is intentionally no fallback to the linear pipeline — a
+skipped tool call is a bug in agent behavior we want visible, not masked.
+
+## Setup
+
+`deepagents`, `langchain`, `langchain-ollama`, and `langchain-core` are part
+of the main `agent-service/requirements.txt` — no separate install step.
+Reuse the parent `.env` for Ollama + Qdrant settings (or copy
+`agentic_rag/.env.example` if you need agentic-specific overrides).
+
+## Run
 
 ```powershell
 cd agent-service
-
-# Deep Agent deps (local .venv only — not in requirements.txt)
-.venv\Scripts\python.exe -m pip install -r agentic_rag\requirements-agentic.txt
-
-# Reuse parent .env for Ollama + Qdrant (or copy agentic_rag/.env.example)
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-
-## Run standalone server
 
 ```powershell
-cd agent-service
-.venv\Scripts\python.exe -m agentic_rag
+curl -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d "{\"query\":\"What is DPR?\"}"
 ```
 
-Swagger: http://localhost:8001/docs
-
-Endpoints (same shapes as production where noted):
-
-| Method | Path | Notes |
-|--------|------|-------|
-| GET | `/health` | `mode: agentic_rag` |
-| POST | `/ask` | `{ query, k?, arxiv_id? }` → `{ answer, sources }` |
-| GET | `/papers` | Corpus snapshot |
+Swagger: http://localhost:8000/docs
 
 ## Test without HTTP
 
@@ -47,61 +56,32 @@ Endpoints (same shapes as production where noted):
 .venv\Scripts\python.exe agentic_rag\scripts\scratch_agent.py "hi"
 ```
 
-## Compare with production pipeline
-
-Terminal A — production agent (port 8000):
+## Compare agentic vs the linear pipelines (Method A / Method B)
 
 ```powershell
-.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+.venv\Scripts\python.exe scripts\compare_ask_paths.py --qid Q3
 ```
 
-Terminal B — agentic standalone (port 8001):
-
-```powershell
-.venv\Scripts\python.exe -m agentic_rag
-```
-
-Same question to both:
-
-```powershell
-curl -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d "{\"query\":\"What is DPR?\"}"
-curl -X POST http://localhost:8001/ask -H "Content-Type: application/json" -d "{\"query\":\"What is DPR?\"}"
-```
-
-## Optional: point React at agentic service
-
-Only for **local** UI testing — do not change app-backend for Joehl yet.
-
-In `app-frontend/.env.local`:
-
-```
-VITE_AGENT_URL=http://localhost:8001
-```
-
-(You would add a dev-only bypass in frontend later; not required now.)
+Runs the same question through `answer_question` (Method A),
+`answer_question_sentence_window` (Method B), and `ask_via_graph`
+(production `/ask`) in-process, and reports LLM-judge scores + a gold-hint
+pass/fail for the winning method.
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| `server.py` | Standalone FastAPI app |
-| `invoke.py` | Graph → `AskResult` adapter |
+| `invoke.py` | Graph -> `AskResult` adapter used by `POST /ask`; owns Gate 1 and the fail-loud `AgentSkippedRagError` contract |
 | `agent.py` | `create_deep_agent()` assembly |
 | `tools/` | `@tool` wrappers over existing `app/` code |
 | `AGENTS.md` / `skills/` | Behavior in Markdown |
 
-## Revert / delete
+## Hermetic tests
 
-Production code is **untouched**. To remove the experiment:
-
-```powershell
-Remove-Item -Recurse -Force agent-service\agentic_rag
-```
-
-No `git restore` needed — `app/main.py` was never changed for agentic.
-
-## Next steps (when ready)
-
-1. Prove tool-calling + cited answers on :8001
-2. Forward `history` in standalone `/ask` request body
-3. Separate PR: optional agentic service or merge into main behind flag
+The pytest suite (`agent-service/tests/`) never imports `agentic_rag.agent`
+directly, since that pulls in `deepagents`/`langchain-ollama` and would
+require a real model to run deterministically. Instead, tests patch
+`sys.modules["agentic_rag.agent"]` with a fake module exposing a fake
+`graph` before calling `ask_via_graph` — see
+`tests/test_invoke_agentic.py`. Route-level tests patch
+`app.main.ask_via_graph` directly — see `tests/test_ask_agentic_route.py`.
