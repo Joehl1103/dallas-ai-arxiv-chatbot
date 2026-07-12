@@ -1,5 +1,7 @@
 """
-Side-by-side comparison: production RAG vs agentic, and Method A vs Method B.
+Side-by-side comparison: linear RAG pipelines (Method A, Method B) vs the
+agentic POST /ask path (Deep Agent graph via ask_via_graph — this is what
+production :8000 now serves; there is no separate :8001 standalone server).
 
 Run from agent-service/ with NO uvicorn servers holding qdrant_data:
 
@@ -58,7 +60,7 @@ def run_comparison(query: str, qid: str | None, arxiv_id: str, k: int) -> dict:
         "qid": qid,
         "arxiv_id": arxiv_id,
         "method_a": {
-            "label": "Naive RAG (production :8000 path)",
+            "label": "Naive RAG (linear pipeline, Method A)",
             "top_score": round(_top_score(method_a), 3),
             "source_count": len(method_a.sources),
             "answer_preview": _preview(method_a.answer),
@@ -82,7 +84,7 @@ def run_comparison(query: str, qid: str | None, arxiv_id: str, k: int) -> dict:
             "gold_pass": gold_b.passed if gold_b else None,
         },
         "agentic": {
-            "label": "Agentic (:8001 path)",
+            "label": "Agentic (production :8000 POST /ask path)",
             "top_score": round(_top_score(agentic), 3),
             "source_count": len(agentic.sources),
             "answer_preview": _preview(agentic.answer),
@@ -110,7 +112,7 @@ def _quality_note(winner, judge_a, judge_b, gold) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare ask paths and retrieval methods.")
-    parser.add_argument("--qid", default="Q3", help="Eval question id (Q1–Q10)")
+    parser.add_argument("--qid", default=argparse.SUPPRESS, help="Eval question id (Q1–Q10)")
     parser.add_argument("--query", default=None, help="Override question text")
     parser.add_argument("--arxiv-id", default="2004.04906")
     parser.add_argument("--k", type=int, default=5)
@@ -118,11 +120,12 @@ def main() -> None:
 
     if args.query:
         query = args.query
-        qid = args.qid if args.qid != "Q3" or "--query" in sys.argv else None
+        qid = getattr(args, "qid", None)
     else:
-        questions = load_eval_questions(question_ids=[args.qid], max_questions=1)
+        requested_qid = getattr(args, "qid", "Q3")
+        questions = load_eval_questions(question_ids=[requested_qid], max_questions=1)
         if not questions:
-            raise SystemExit(f"No question found for qid={args.qid}")
+            raise SystemExit(f"No question found for qid={requested_qid}")
         qid, query = questions[0]
 
     load_gold_hints()  # fail fast if missing
