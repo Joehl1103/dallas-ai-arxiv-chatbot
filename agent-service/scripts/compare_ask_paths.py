@@ -1,5 +1,7 @@
 """
-Side-by-side comparison: production RAG vs agentic, and Method A vs Method B.
+Side-by-side comparison: linear RAG pipelines (Method A, Method B) vs the
+agentic POST /ask path (Deep Agent graph via ask_via_graph — this is what
+production :8000 now serves; there is no separate :8001 standalone server).
 
 Run from agent-service/ with NO uvicorn servers holding qdrant_data:
 
@@ -58,7 +60,7 @@ def run_comparison(query: str, qid: str | None, arxiv_id: str, k: int) -> dict:
         "qid": qid,
         "arxiv_id": arxiv_id,
         "method_a": {
-            "label": "Naive RAG (production :8000 path)",
+            "label": "Naive RAG (linear pipeline, Method A)",
             "top_score": round(_top_score(method_a), 3),
             "source_count": len(method_a.sources),
             "answer_preview": _preview(method_a.answer),
@@ -82,7 +84,7 @@ def run_comparison(query: str, qid: str | None, arxiv_id: str, k: int) -> dict:
             "gold_pass": gold_b.passed if gold_b else None,
         },
         "agentic": {
-            "label": "Agentic (:8001 path)",
+            "label": "Agentic (production :8000 POST /ask path)",
             "top_score": round(_top_score(agentic), 3),
             "source_count": len(agentic.sources),
             "answer_preview": _preview(agentic.answer),

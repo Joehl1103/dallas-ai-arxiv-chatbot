@@ -9,3 +9,10 @@ qdrant-client>=1.10.0
 streamlit>=1.37.0
 psutil>=5.9.0
 lxml>=5.0.0
+
+# Deep Agent stack — POST /ask is agentic (agentic_rag/), so these are
+# production dependencies, not experiment-only extras.
+deepagents>=0.5.9
+langchain-ollama>=0.3
+langchain>=0.3
+langchain-core>=0.3

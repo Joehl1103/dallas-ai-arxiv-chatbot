@@ -1,5 +1,0 @@
-# deepagents stack (install in agent-service/.venv only — not in production requirements.txt)
-deepagents>=0.5.9
-langchain-ollama>=0.3
-langchain>=0.3
-langchain-core>=0.3
