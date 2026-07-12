@@ -3,8 +3,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_EVAL_SHEET = PROJECT_ROOT / "ProjectPlan" / "dpr_ab_evaluation_sheet.csv"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_EVAL_SHEET = PROJECT_ROOT / "eval_data" / "dpr_ab_evaluation_sheet.csv"
 
 
 def load_eval_questions(
