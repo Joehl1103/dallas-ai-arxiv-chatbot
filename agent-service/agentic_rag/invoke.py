@@ -71,7 +71,7 @@ def _extract_tool_ask(messages: list) -> AskResult | None:
     for message in reversed(messages):
         if not isinstance(message, ToolMessage):
             continue
-        if getattr(message, "name", None) not in (None, "answer_corpus_question"):
+        if getattr(message, "name", None) != "answer_corpus_question":
             continue
         content = message.content
         if not isinstance(content, str) or not content.strip().startswith("{"):

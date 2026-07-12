@@ -228,7 +228,7 @@ agent-service/
 #### Phase 1 — Setup (~30 min)
 
 ```bash
-cd C:\Users\visha\Downloads\ArXivRAG\agent-service
+cd <project-root>\agent-service
 
 # Add deepagents + langgraph (match course versions)
 uv init --no-readme  # if no pyproject yet
@@ -466,4 +466,4 @@ Once that runs, proceed to tool wrappers and `AGENTS.md`.
 
 ---
 
-*Generated from lca-deepagents course session. Source project: `C:\Users\visha\lca-deepagents`. Target project: `C:\Users\visha\Downloads\ArXivRAG`.*
+*Generated from lca-deepagents course session. Source project: `<project-root>\lca-deepagents`. Target project: `<project-root>\ArXivRAG`.*

@@ -112,7 +112,7 @@ def _quality_note(winner, judge_a, judge_b, gold) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare ask paths and retrieval methods.")
-    parser.add_argument("--qid", default="Q3", help="Eval question id (Q1–Q10)")
+    parser.add_argument("--qid", default=argparse.SUPPRESS, help="Eval question id (Q1–Q10)")
     parser.add_argument("--query", default=None, help="Override question text")
     parser.add_argument("--arxiv-id", default="2004.04906")
     parser.add_argument("--k", type=int, default=5)
@@ -120,11 +120,12 @@ def main() -> None:
 
     if args.query:
         query = args.query
-        qid = args.qid if args.qid != "Q3" or "--query" in sys.argv else None
+        qid = getattr(args, "qid", None)
     else:
-        questions = load_eval_questions(question_ids=[args.qid], max_questions=1)
+        requested_qid = getattr(args, "qid", "Q3")
+        questions = load_eval_questions(question_ids=[requested_qid], max_questions=1)
         if not questions:
-            raise SystemExit(f"No question found for qid={args.qid}")
+            raise SystemExit(f"No question found for qid={requested_qid}")
         qid, query = questions[0]
 
     load_gold_hints()  # fail fast if missing
