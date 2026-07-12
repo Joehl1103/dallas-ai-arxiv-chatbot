@@ -15,9 +15,9 @@ DEFAULT_ARXIV_IDS = [
     "2007.01282",
     "2310.11511",
 ]
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-EVAL_SHEET_PATH = PROJECT_ROOT / "ProjectPlan" / "dpr_ab_evaluation_sheet.csv"
-GOLD_HINTS_PATH = PROJECT_ROOT / "ProjectPlan" / "dpr_gold_hints.csv"
+AGENT_SERVICE_ROOT = Path(__file__).resolve().parent
+EVAL_SHEET_PATH = AGENT_SERVICE_ROOT / "eval_data" / "dpr_ab_evaluation_sheet.csv"
+GOLD_HINTS_PATH = AGENT_SERVICE_ROOT / "eval_data" / "dpr_gold_hints.csv"
 
 st.set_page_config(page_title="ArXivRAG Tester", layout="wide")
 st.title("ArXivRAG Ingest + Ask Tester")

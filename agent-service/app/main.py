@@ -10,6 +10,7 @@ from app.evaluation.compare import CompareEvalResult, run_method_comparison
 from app.evaluation.questions import load_eval_questions
 from app.ingest.pipeline import ingest_arxiv_ids
 from app.ingest.pipeline_sentence_window import ingest_arxiv_ids_sentence_window
+from app.analytics import CorpusAnalytics, build_corpus_analytics
 from app.metrics import record_cache, record_request, snapshot
 from app.settings import get_settings
 from app.system_metrics import get_gpu_metrics, get_system_metrics
@@ -281,6 +282,15 @@ def summary(request: SummaryRequest) -> PaperSummary:
         )
     record_cache(hit=result.cached)
     return result
+
+
+@app.get("/analytics/corpus", response_model=CorpusAnalytics)
+def analytics_corpus() -> CorpusAnalytics:
+    """
+    Corpus-level insights: indexed paper count, summaries stored, and which
+    datasets/baselines appear in multiple papers (no LLM calls).
+    """
+    return build_corpus_analytics()
 
 
 @app.get("/analytics/usage")

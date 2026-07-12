@@ -55,3 +55,28 @@ streamlit run streamlit_app.py
 Then open the URL shown by Streamlit and use:
 - **Ingest IDs** to load one or more papers
 - **Ask** to test question answering with citations
+
+## Optional: Metrics dashboard
+
+With the API running on port 8000, start the live metrics dashboard:
+
+```powershell
+cd agent-service
+streamlit run metrics_dashboard.py
+```
+
+Shows request latency, cache hit rate, CPU/RAM/GPU, and corpus analytics
+(`GET /analytics/usage`, `GET /analytics/corpus`).
+
+## Optional: Agentic RAG experiment (port 8001)
+
+Standalone Deep Agent prototype — separate from production `app/main.py`.
+See `agentic_rag/README.md` for setup. Quick start:
+
+```powershell
+cd agent-service
+pip install -r agentic_rag\requirements-agentic.txt
+python -m agentic_rag
+```
+
+Swagger: http://localhost:8001/docs

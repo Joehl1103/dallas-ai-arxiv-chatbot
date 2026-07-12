@@ -6,6 +6,7 @@
 .env.*
 !.env.example
 *.csv
+!agent-service/eval_data/*.csv
 *.xlsx
 
 # Node / Next.js
