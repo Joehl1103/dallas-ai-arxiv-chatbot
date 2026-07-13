@@ -38,7 +38,7 @@ export default function ReferenceSidebar() {
       </button>
 
       {expanded && (
-        <div className="flex h-full w-62 shrink-0 flex-col overflow-hidden p-3">
+        <div className="flex h-full w-62 shrink-0 flex-col overflow-hidden border-r border-border p-3">
           {/* Header label, left-padded to clear the floating toggle button */}
           <div className="flex min-h-11 items-center py-2 pr-1 pl-10.5">
             <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80 uppercase">
