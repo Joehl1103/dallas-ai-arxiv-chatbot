@@ -1,21 +1,22 @@
 // ingest-page/index.tsx
 //
 // Stub ingest page: a scaffold for the future PDF-ingestion UI. Today it
-// shows a hardcoded list of arXiv IDs and a button that POSTs them to the
-// backend's /api/ingest, rendering the loading / result / error states.
-// Every sub-component is a direct child of the page, so each lives in its
-// own flat file in this folder.
+// shows a hardcoded list of arXiv IDs and a dropzone that POSTs them to the
+// backend's /api/ingest, rendering the loading / result / error states plus
+// a success toast. Every sub-component is a direct child of the page, so
+// each lives in its own flat file in this folder.
 
 import { useState } from "react";
 import IngestHeader from "./ingest-header";
 import PaperList from "./paper-list";
-import UploadPlaceholder from "./upload-placeholder";
+import Dropzone from "./dropzone";
 import IngestResult from "./ingest-result";
 import IngestError from "./ingest-error";
+import Toast from "@/components/ui/toast";
 import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
-import { Button } from "@/components/ui/button";
 import { ingestApi } from "@/lib/api";
 import type { IngestResponse } from "@/lib/types";
+import type { PaperStatus } from "./paper-list";
 
 // Re-export the seed corpus so existing imports from "@/components/ingest-page"
 // (e.g. the test file) keep working.
@@ -25,12 +26,14 @@ export { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
 type IngestStatus = "idle" | "loading" | "success" | "error";
 
 /**
- * IngestPage: header + centered column with the paper list, the ingest
- * action, its result/error, and the future-upload placeholder.
+ * IngestPage: header + centered column with the ingest dropzone, the paper
+ * list with per-paper status pills, the result/error panel, and a success
+ * toast.
  */
 export default function IngestPage() {
   const [status, setStatus] = useState<IngestStatus>("idle");
   const [result, setResult] = useState<IngestResponse | null>(null);
+  const [showToast, setShowToast] = useState(false);
 
   async function runIngest() {
     setStatus("loading");
@@ -39,6 +42,7 @@ export default function IngestPage() {
       const response = await ingestApi({ arxiv_ids: HARDCODED_ARXIV_IDS });
       setResult(response);
       setStatus("success");
+      setShowToast(true);
     } catch {
       setStatus("error");
     }
@@ -46,36 +50,52 @@ export default function IngestPage() {
 
   const isLoading = status === "loading";
 
+  // The pill each paper row shows, derived from the real ingestApi
+  // lifecycle: no per-paper granularity is reported mid-call, so every
+  // paper shows "queued" while the batch call is in flight; once it
+  // resolves, each paper's real outcome (newly indexed vs. already
+  // indexed) comes from the response's indexed/skipped_already_indexed
+  // lists.
+  function statusFor(id: string): PaperStatus {
+    if (status === "loading") {
+      return "queued";
+    }
+    if (status === "success" && result) {
+      if (result.indexed.includes(id)) {
+        return "ingested";
+      }
+      if (result.skipped_already_indexed.includes(id)) {
+        return "already-indexed";
+      }
+    }
+    return "idle";
+  }
+
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <IngestHeader />
 
-      {/* Content: centered column, max-width 720px, matching the chat page */}
+      {/* Content: centered column, max-width 640px, matching the chat page */}
       <div className="flex flex-1 flex-col overflow-y-auto">
         <div
-          className="mx-auto flex w-full flex-col gap-6"
-          style={{ maxWidth: "720px", padding: "24px" }}
+          className="mx-auto flex w-full flex-col gap-3"
+          style={{ maxWidth: "640px", padding: "20px" }}
         >
-          <PaperList />
+          <Dropzone onIngest={runIngest} isLoading={isLoading} />
 
-          {/* Action row: the ingest button + slow-call hint */}
-          <div className="flex items-center gap-3">
-            <Button variant="default" onClick={runIngest} disabled={isLoading}>
-              {isLoading ? "Ingesting…" : "Ingest papers"}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              {isLoading
-                ? "Fetching, chunking, and embedding — this can take a few minutes."
-                : "Downloads and indexes the papers; may take a few minutes."}
-            </p>
-          </div>
+          <PaperList statusFor={statusFor} />
 
           {status === "success" && result && <IngestResult result={result} />}
           {status === "error" && <IngestError />}
-
-          <UploadPlaceholder />
         </div>
       </div>
+
+      {showToast && result && (
+        <Toast
+          message={`Ingested ${result.requested.length} papers`}
+          onDismiss={() => setShowToast(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // frontend/src/components/ingest-page/ingest-page.test.tsx
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import IngestPage, { HARDCODED_ARXIV_IDS } from "./index";
@@ -22,6 +22,7 @@ const sampleResponse: IngestResponse = {
 // NavLink, which needs a router context.
 describe("IngestPage", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -33,7 +34,7 @@ describe("IngestPage", () => {
     }
   });
 
-  it("calls ingestApi with the hardcoded IDs on click", async () => {
+  it("calls ingestApi with the hardcoded IDs when the dropzone is clicked", async () => {
     const ingestSpy = vi
       .spyOn(api, "ingestApi")
       .mockResolvedValue(sampleResponse);
@@ -68,6 +69,44 @@ describe("IngestPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a success toast that auto-dismisses after ingest completes", async () => {
+    vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    render(<IngestPage />, { wrapper: MemoryRouter });
+    await user.click(screen.getByRole("button", { name: /ingest papers/i }));
+
+    // The toast appears immediately on success...
+    expect(
+      await screen.findByText("Ingested 5 papers"),
+    ).toBeInTheDocument();
+
+    // ...and disappears again once the auto-dismiss delay elapses.
+    act(() => {
+      vi.advanceTimersByTime(2200);
+    });
+    expect(screen.queryByText("Ingested 5 papers")).not.toBeInTheDocument();
+  });
+
+  it("marks indexed papers as 'ingested' and skipped ones as 'already indexed'", async () => {
+    vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
+
+    render(<IngestPage />, { wrapper: MemoryRouter });
+    await userEvent.click(
+      screen.getByRole("button", { name: /ingest papers/i }),
+    );
+
+    await screen.findByText("Ingest complete");
+
+    // Two papers were newly indexed by this call...
+    expect(screen.getAllByText(/ingested/i).length).toBeGreaterThanOrEqual(2);
+    // ...and three were already indexed.
+    expect(
+      screen.getAllByText(/already indexed/i).length,
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   it("shows the error state when the ingest call fails", async () => {
     vi.spyOn(api, "ingestApi").mockRejectedValue(
       new Error("Backend responded with status 502"),
@@ -87,7 +126,7 @@ describe("IngestPage", () => {
     ).toBeEnabled();
   });
 
-  it("disables the button while the ingest call is in flight", async () => {
+  it("shows a 'queued' status on every paper while the ingest call is in flight", async () => {
     // A promise that never settles keeps the page in the loading state.
     vi.spyOn(api, "ingestApi").mockReturnValue(
       new Promise<IngestResponse>(() => {}),
@@ -99,5 +138,8 @@ describe("IngestPage", () => {
     );
 
     expect(screen.getByRole("button", { name: /ingesting/i })).toBeDisabled();
+    expect(screen.getAllByText(/queued/i).length).toBe(
+      HARDCODED_ARXIV_IDS.length,
+    );
   });
 });
