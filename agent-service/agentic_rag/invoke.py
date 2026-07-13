@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from typing import Protocol
+
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agents.gate import Intent, classify_intent
@@ -12,6 +15,19 @@ _GREETING_ANSWER = (
     "I can answer questions about the papers in your library, "
     "with citations to the exact sections. "
 )
+
+# How often we poll for a client disconnect while the graph task is running.
+# ~10x/sec is frequent enough that a stop feels immediate without burning
+# CPU on a tight loop.
+_DISCONNECT_POLL_INTERVAL_SECONDS = 0.1
+
+
+class SupportsIsDisconnected(Protocol):
+    """The one method `ask_via_graph` needs from FastAPI's `Request`. Typed
+    as a narrow Protocol (instead of importing `fastapi.Request` here) so
+    this module stays easy to test with a hand-rolled fake."""
+
+    async def is_disconnected(self) -> bool: ...
 
 
 class AgentSkippedRagError(RuntimeError):
@@ -26,14 +42,34 @@ class AgentSkippedRagError(RuntimeError):
     """
 
 
-def ask_via_graph(
+class AskCancelledError(RuntimeError):
+    """Raised when the client disconnected before the graph run finished.
+
+    The caller (POST /ask in app/main.py) maps this to HTTP 499 (Client
+    Closed Request) — distinct from AgentSkippedRagError's 502, so logs and
+    metrics can tell "the user stopped waiting" apart from "the agent
+    failed to answer".
+    """
+
+
+async def ask_via_graph(
     query: str,
     *,
     k: int = 5,
     arxiv_id: str | None = None,
+    http_request: SupportsIsDisconnected,
 ) -> AskResult:
     """
-    Agentic /ask path: Gate 1 -> graph.invoke -> parse tool output -> AskResult.
+    Agentic /ask path: Gate 1 -> graph.ainvoke (cancellable) -> parse tool
+    output -> AskResult.
+
+    The graph run is started as an asyncio.Task and raced against polling
+    `http_request.is_disconnected()`. If the client disconnects (the
+    frontend's stop button aborts its fetch, which the backend turns into
+    closing its own connection to the agent), the graph task is cancelled
+    and AskCancelledError is raised. LangGraph checkpoints between
+    super-steps, so cancellation lands at the *next turn boundary* — an
+    in-flight LLM/tool call finishes first (cooperative, not a hard kill).
 
     Raises AgentSkippedRagError if the graph does not call
     answer_corpus_question (or its output can't be parsed) for a
@@ -50,7 +86,19 @@ def ask_via_graph(
 
     from agentic_rag.agent import graph
 
-    state = graph.invoke({"messages": [{"role": "user", "content": query}]})
+    graph_task = asyncio.create_task(
+        graph.ainvoke({"messages": [{"role": "user", "content": query}]})
+    )
+
+    while not graph_task.done():
+        if await http_request.is_disconnected():
+            graph_task.cancel()
+            raise AskCancelledError(
+                f"client disconnected before the agent finished answering: {query!r}"
+            )
+        await asyncio.sleep(_DISCONNECT_POLL_INTERVAL_SECONDS)
+
+    state = await graph_task
     messages = state.get("messages", [])
 
     tool_result = _extract_tool_ask(messages)

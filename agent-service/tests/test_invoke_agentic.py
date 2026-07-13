@@ -10,6 +10,12 @@ before calling `ask_via_graph`, because `ask_via_graph` does a *lazy* import
 the real `agent.py` (which pulls in `deepagents`, `langchain_ollama`, etc. —
 none of which are installed in the hermetic test env).
 
+`ask_via_graph` is async (#50 — it races the graph run against a client
+disconnect poll), so these tests run their async bodies via
+`asyncio.run(...)` inside plain sync `test_*` functions. See
+`test_invoke_cancellation.py` for the disconnect/cancellation-specific
+tests; this file focuses on the pre-existing tool-result contract.
+
 Contract under test:
   - A greeting query short-circuits before the graph is ever invoked.
   - A non-greeting query where the graph produced a valid
@@ -20,6 +26,7 @@ Contract under test:
 """
 from __future__ import annotations
 
+import asyncio
 import sys
 import types
 from typing import Any
@@ -33,7 +40,7 @@ from app.agents.qa import AskResult
 class _FakeGraph:
     """Stand-in for the compiled Deep Agent graph.
 
-    `invoke()` just returns whatever `messages` were configured on
+    `ainvoke()` just returns whatever `messages` were configured on
     construction, wrapped in the same `{"messages": [...]}` state shape the
     real LangGraph graph returns.
     """
@@ -42,9 +49,17 @@ class _FakeGraph:
         self.messages = messages
         self.invoke_calls: list[dict] = []
 
-    def invoke(self, state: dict) -> dict:
+    async def ainvoke(self, state: dict) -> dict:
         self.invoke_calls.append(state)
         return {"messages": self.messages}
+
+
+class _FakeConnectedRequest:
+    """Fake FastAPI Request that never reports a disconnect — these tests
+    are about the tool-result contract, not cancellation."""
+
+    async def is_disconnected(self) -> bool:
+        return False
 
 
 def _install_fake_agent_module(monkeypatch: pytest.MonkeyPatch, graph: _FakeGraph) -> None:
@@ -73,7 +88,7 @@ def test_greeting_query_never_invokes_the_graph(monkeypatch: pytest.MonkeyPatch)
     # No fake module installed at all — if the greeting gate didn't
     # short-circuit, the lazy import would blow up with ModuleNotFoundError
     # for the real agentic_rag.agent (which needs deepagents).
-    result = ask_via_graph("hello")
+    result = asyncio.run(ask_via_graph("hello", http_request=_FakeConnectedRequest()))
 
     assert result.sources == []
     assert "research paper assistant" in result.answer
@@ -98,7 +113,11 @@ def test_graph_tool_result_is_returned_as_ask_result(monkeypatch: pytest.MonkeyP
     fake_graph = _FakeGraph(messages)
     _install_fake_agent_module(monkeypatch, fake_graph)
 
-    result = ask_via_graph("How is DPR trained?", k=5, arxiv_id="2004.04906")
+    result = asyncio.run(
+        ask_via_graph(
+            "How is DPR trained?", k=5, arxiv_id="2004.04906", http_request=_FakeConnectedRequest()
+        )
+    )
 
     assert result == expected
     assert fake_graph.invoke_calls, "expected the graph to be invoked for a non-greeting query"
@@ -118,7 +137,7 @@ def test_missing_tool_message_raises_agent_skipped_rag_error(monkeypatch: pytest
     _install_fake_agent_module(monkeypatch, fake_graph)
 
     with pytest.raises(AgentSkippedRagError):
-        ask_via_graph("How is DPR trained?")
+        asyncio.run(ask_via_graph("How is DPR trained?", http_request=_FakeConnectedRequest()))
 
 
 def test_unparseable_tool_message_raises_agent_skipped_rag_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -133,7 +152,7 @@ def test_unparseable_tool_message_raises_agent_skipped_rag_error(monkeypatch: py
     _install_fake_agent_module(monkeypatch, fake_graph)
 
     with pytest.raises(AgentSkippedRagError):
-        ask_via_graph("How is DPR trained?")
+        asyncio.run(ask_via_graph("How is DPR trained?", http_request=_FakeConnectedRequest()))
 
 
 def test_empty_message_list_raises_agent_skipped_rag_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -144,4 +163,4 @@ def test_empty_message_list_raises_agent_skipped_rag_error(monkeypatch: pytest.M
     _install_fake_agent_module(monkeypatch, fake_graph)
 
     with pytest.raises(AgentSkippedRagError):
-        ask_via_graph("How is DPR trained?")
+        asyncio.run(ask_via_graph("How is DPR trained?", http_request=_FakeConnectedRequest()))

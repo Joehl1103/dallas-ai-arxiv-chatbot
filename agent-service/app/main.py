@@ -3,7 +3,7 @@ import time
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
 
-from agentic_rag.invoke import AgentSkippedRagError, ask_via_graph
+from agentic_rag.invoke import AgentSkippedRagError, AskCancelledError, ask_via_graph
 from app.agents.qa import AskResult, answer_question_sentence_window
 from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
 from app.agents.summarizer import PaperSummary, summarize_paper
@@ -122,10 +122,17 @@ class AskRequest(BaseModel):
 
 
 @app.post("/ask", response_model=AskResult)
-def ask(request: AskRequest) -> AskResult:
+async def ask(request: AskRequest, http_request: Request) -> AskResult:
     """
     Agentic ask endpoint — routes through the Deep Agent graph
     (agentic_rag.invoke.ask_via_graph) instead of the linear pipeline.
+
+    Async (not sync `def`) so that a client disconnect can actually
+    interrupt the graph run (#50, "stop button"): ask_via_graph runs
+    graph.ainvoke() as a cancellable asyncio task and polls
+    `http_request.is_disconnected()` while it waits. `http_request` is
+    injected by FastAPI purely to make that poll possible — it plays no
+    other role in this route.
 
     The greeting gate (Gate 1) lives inside ask_via_graph, so this route
     does not need its own greeting branch.
@@ -137,14 +144,24 @@ def ask(request: AskRequest) -> AskResult:
     tool result, ask_via_graph raises AgentSkippedRagError. We do NOT fall
     back to the linear pipeline in that case — we fail loudly with a 502 so
     a misbehaving agent is visible instead of silently masked.
+
+    If the client disconnects before the graph finishes, ask_via_graph
+    raises AskCancelledError, which we map to 499 (Client Closed Request) —
+    distinct from the 502 above, so logs/metrics can tell "user stopped"
+    apart from "agent failed". The client is already gone by the time this
+    fires, so the response body is never read by anyone.
     """
     try:
-        return ask_via_graph(request.query, k=request.k, arxiv_id=request.arxiv_id)
+        return await ask_via_graph(
+            request.query, k=request.k, arxiv_id=request.arxiv_id, http_request=http_request
+        )
     except AgentSkippedRagError as error:
         raise HTTPException(
             status_code=502,
             detail=f"Agent did not answer via the corpus RAG tool: {error}",
         )
+    except AskCancelledError as error:
+        raise HTTPException(status_code=499, detail=str(error))
 
 
 @app.post("/ingest/sentence-window")
