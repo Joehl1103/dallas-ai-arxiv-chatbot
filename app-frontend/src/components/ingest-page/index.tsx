@@ -12,14 +12,14 @@ import PaperList from "./paper-list";
 import UploadPlaceholder from "./upload-placeholder";
 import IngestResult from "./ingest-result";
 import IngestError from "./ingest-error";
-import { HARDCODED_ARXIV_IDS } from "./arxiv-ids";
+import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
 import { Button } from "@/components/ui/button";
 import { ingestApi } from "@/lib/api";
 import type { IngestResponse } from "@/lib/types";
 
 // Re-export the seed corpus so existing imports from "@/components/ingest-page"
 // (e.g. the test file) keep working.
-export { HARDCODED_ARXIV_IDS } from "./arxiv-ids";
+export { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
 
 // The ingest call's lifecycle, driving which result panel renders.
 type IngestStatus = "idle" | "loading" | "success" | "error";

@@ -1,6 +1,6 @@
 // ingest-page/paper-list.tsx
 
-import { HARDCODED_ARXIV_IDS } from "./arxiv-ids";
+import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
 
 /**
  * The list of papers that will be sent to the ingest endpoint. Static rows —
