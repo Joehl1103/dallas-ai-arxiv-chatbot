@@ -1,35 +1,43 @@
 // reference-sidebar.test.tsx
 //
 // The reference sidebar (chat only) lists the corpus's papers and can be
-// collapsed/expanded via a toggle button, per the design. The frontend has
-// no backend route that returns paper titles, descriptions, or per-paper
-// ingest status (see lib/arxiv-ids.ts) — only the arXiv id list. So these
-// tests only lock what's real: the id list renders, and the sidebar
-// collapses/expands. They must NOT assert fabricated titles/descriptions.
+// collapsed/expanded via a toggle button, per the design. Each row shows the
+// paper title and its arXiv id. Titles come from the hardcoded CORPUS_PAPERS
+// fixture (see lib/arxiv-ids.ts) — an interim source until dynamic arXiv
+// fetching lands (issue #65). These tests lock the rendered rows against that
+// fixture; they must be updated when #65 swaps in a live data source.
 
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReferenceSidebar from "./index";
-import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
+import { CORPUS_PAPERS } from "@/lib/arxiv-ids";
 
 afterEach(() => {
   cleanup();
 });
 
 describe("ReferenceSidebar", () => {
-  it("lists the corpus's arXiv ids", () => {
+  it("lists each corpus paper's title", () => {
     render(<ReferenceSidebar />);
 
-    for (const id of HARDCODED_ARXIV_IDS) {
-      expect(screen.getByText(id)).toBeInTheDocument();
+    for (const paper of CORPUS_PAPERS) {
+      expect(screen.getByText(paper.title)).toBeInTheDocument();
+    }
+  });
+
+  it("shows each paper's arXiv id", () => {
+    render(<ReferenceSidebar />);
+
+    for (const paper of CORPUS_PAPERS) {
+      expect(screen.getByText(`arXiv:${paper.arxivId}`)).toBeInTheDocument();
     }
   });
 
   it("is expanded by default", () => {
     render(<ReferenceSidebar />);
 
-    expect(screen.getByText(HARDCODED_ARXIV_IDS[0])).toBeVisible();
+    expect(screen.getByText(CORPUS_PAPERS[0].title)).toBeVisible();
   });
 
   it("collapses when the toggle button is clicked", async () => {
@@ -39,7 +47,9 @@ describe("ReferenceSidebar", () => {
       screen.getByRole("button", { name: /toggle papers/i }),
     );
 
-    expect(screen.queryByText(HARDCODED_ARXIV_IDS[0])).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(CORPUS_PAPERS[0].title),
+    ).not.toBeInTheDocument();
   });
 
   it("expands again when the toggle is clicked a second time", async () => {
@@ -49,6 +59,6 @@ describe("ReferenceSidebar", () => {
     await userEvent.click(toggle);
     await userEvent.click(toggle);
 
-    expect(screen.getByText(HARDCODED_ARXIV_IDS[0])).toBeInTheDocument();
+    expect(screen.getByText(CORPUS_PAPERS[0].title)).toBeInTheDocument();
   });
 });

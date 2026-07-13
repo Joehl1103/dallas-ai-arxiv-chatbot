@@ -1,31 +1,37 @@
 // chat-page/reference-sidebar/index.tsx
 //
-// The reference sidebar (chat only): a collapsible panel listing the
-// papers in the corpus, per the design. The design's mockup shows a status
-// dot, tag, title, and an expandable description per row — but the
-// frontend has no backend route returning per-paper titles, descriptions,
-// or ingest status (there's only the flat arXiv-id list used to seed
-// ingestion; see lib/arxiv-ids.ts and CLAUDE.md's contract notes). Rather
-// than fabricate that data, this renders the one real thing available: the
-// corpus's arXiv ids. Wiring titles/descriptions/status is future work that
-// needs a new backend route (e.g. surfacing agent-service's summary_store).
+// The reference sidebar (chat only): a collapsible panel listing the papers
+// in the corpus, per the design. Each row shows the paper's title and its
+// arXiv id (mono), matching the design's row layout.
+//
+// INTERIM: titles come from the hardcoded CORPUS_PAPERS fixture (see
+// lib/arxiv-ids.ts) because no backend route returns real paper metadata yet.
+// The design's status dot and expandable abstract are intentionally deferred:
+// both need real data (indexed status + the paper abstract), which arrives
+// with dynamic arXiv fetching in issue #65. Until then this shows only what
+// we can honestly render — the real title and id.
 
 import { useState } from "react";
-import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
+import { CORPUS_PAPERS } from "@/lib/arxiv-ids";
 
 export default function ReferenceSidebar() {
   const [expanded, setExpanded] = useState(true);
 
+  // Flip the whole panel open/closed. The toggle button stays mounted in both
+  // states so a collapsed panel can always be reopened.
+  function togglePanel() {
+    setExpanded((open) => !open);
+  }
+
   return (
     <>
-      {/* Toggle button: floats above the sidebar's left edge, matches the
-          design's arrow button. Stays visible whether the panel is open or
-          collapsed so it can always be reopened. */}
+      {/* Toggle button: floats above the sidebar's left edge, matching the
+          design's arrow button. Visible whether the panel is open or not. */}
       <button
         type="button"
         aria-label="Toggle papers"
         aria-expanded={expanded}
-        onClick={() => setExpanded((open) => !open)}
+        onClick={togglePanel}
         className="absolute left-3.5 top-4 z-20 flex h-8 w-8 items-center justify-center rounded-[9px] border border-border bg-card text-muted-foreground"
       >
         {expanded ? "‹" : "›"}
@@ -40,14 +46,22 @@ export default function ReferenceSidebar() {
             </span>
           </div>
 
+          {/* Paper rows: title on top, arXiv id (mono) beneath. */}
           <ul className="flex flex-1 flex-col gap-0.5 overflow-auto">
-            {HARDCODED_ARXIV_IDS.map((id) => (
+            {CORPUS_PAPERS.map((paper) => (
               <li
-                key={id}
-                className="rounded-lg px-2 py-1.5 text-[11.5px] text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
+                key={paper.arxivId}
+                className="rounded-lg px-2 py-2"
               >
-                {id}
+                <div className="text-[12.5px] font-medium leading-snug text-foreground/90">
+                  {paper.title}
+                </div>
+                <div
+                  className="mt-1 text-[10.5px] text-muted-foreground"
+                  style={{ fontFamily: "var(--font-mono)" }}
+                >
+                  arXiv:{paper.arxivId}
+                </div>
               </li>
             ))}
           </ul>
