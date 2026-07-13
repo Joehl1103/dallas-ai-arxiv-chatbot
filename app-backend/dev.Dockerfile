@@ -13,5 +13,10 @@ COPY . .
 
 EXPOSE 3001
 
+# Reinstall deps at container start (not just build time) so a newly-added
+# package is picked up on the next `up` without --build. The bind-mount and the
+# anonymous node_modules volume both persist across restarts, so without this
+# the installed packages drift apart from package.json. When nothing changed,
+# npm reconciles against the lockfile quickly.
 # tsx watch restarts the server when the mounted source changes.
-CMD ["npm", "run", "dev"]
+CMD ["sh", "-c", "npm install && npm run dev"]
