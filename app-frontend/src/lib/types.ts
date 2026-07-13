@@ -5,12 +5,22 @@
 
 export type Role = "user" | "assistant";
 
-// One cited source returned alongside an answer.
+// One cited source returned alongside an answer. `chunk_id`, `score`, and
+// `arxiv_id` are optional because the current backend contract (see
+// app-backend/src/server.ts's narrowSource) strips them before the response
+// reaches the frontend — the agent service computes them, but /api/chat only
+// forwards the trimmed { n, title, section, text } shape today. They're
+// typed here so the Source dialog can show them the moment the backend
+// contract widens, without another type change; until then, UI that reads
+// them must degrade gracefully rather than assume they exist.
 export interface Source {
   n: number; // citation number, matches the [n] markers in `answer`
   title: string; // paper / document title
   section: string; // section the snippet came from
   text: string; // the snippet text
+  chunk_id?: string; // id of the retrieved chunk, if the backend forwards it
+  score?: number; // cosine similarity score, if the backend forwards it
+  arxiv_id?: string; // source paper's arXiv id, if the backend forwards it
 }
 
 // Token + cost accounting for one chat turn. Zeroed in the mock.
