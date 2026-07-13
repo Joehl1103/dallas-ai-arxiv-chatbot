@@ -39,6 +39,7 @@
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-heading: var(--font-sans);
+  --font-mono: "Geist Mono", ui-monospace, monospace;
 }
 
 :root {
