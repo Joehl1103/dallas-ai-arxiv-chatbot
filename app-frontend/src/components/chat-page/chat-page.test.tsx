@@ -1,4 +1,5 @@
 // frontend/src/components/chat-page/chat-page.test.tsx
+import { useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,6 +26,9 @@ describe("ChatPage", () => {
       isSending: false,
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -35,11 +39,20 @@ describe("ChatPage", () => {
 
   it("calls sendMessage with the typed text on submit", async () => {
     const sendMessage = vi.fn();
-    vi.mocked(useChatModule.useChat).mockReturnValue({
-      messages: [],
-      isSending: false,
-      sendMessage: sendMessage,
-      retryLast: vi.fn(),
+    // draft/setDraft are backed by a real useState here (not a plain
+    // vi.fn()) so typing into the controlled textarea actually round-trips
+    // through a render, the same way useChat's real draft state would.
+    vi.mocked(useChatModule.useChat).mockImplementation(() => {
+      const [draft, setDraft] = useState("");
+      return {
+        messages: [],
+        isSending: false,
+        sendMessage: sendMessage,
+        retryLast: vi.fn(),
+        draft: draft,
+        setDraft: setDraft,
+        stop: vi.fn(),
+      };
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -72,6 +85,9 @@ describe("ChatPage", () => {
       isSending: false,
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -95,6 +111,9 @@ describe("ChatPage", () => {
       isSending: true,
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -114,6 +133,9 @@ describe("ChatPage", () => {
       isSending: false,
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -131,6 +153,9 @@ describe("ChatPage", () => {
       isSending: false,
       sendMessage: vi.fn(),
       retryLast: retryLast,
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
 
     render(<ChatPage />, { wrapper: MemoryRouter });
@@ -138,5 +163,28 @@ describe("ChatPage", () => {
     await userEvent.click(retryButton);
 
     expect(retryLast).toHaveBeenCalledOnce();
+  });
+
+  // #50: while a send is in flight, the composer's send arrow becomes a
+  // stop button wired to chat.stop().
+  it("wires the composer's stop button to chat.stop() while sending", async () => {
+    const stop = vi.fn();
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "what is DPR?", status: "done" },
+        { id: "2", role: "assistant", content: "", status: "pending" },
+      ],
+      isSending: true,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+      draft: "what is DPR?",
+      setDraft: vi.fn(),
+      stop: stop,
+    });
+
+    render(<ChatPage />, { wrapper: MemoryRouter });
+    await userEvent.click(screen.getByRole("button", { name: /stop/i }));
+
+    expect(stop).toHaveBeenCalledOnce();
   });
 });

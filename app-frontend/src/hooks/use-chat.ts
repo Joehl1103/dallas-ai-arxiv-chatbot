@@ -1,5 +1,5 @@
 // frontend/src/hooks/use-chat.ts
-import { useState, useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { askApi } from "@/lib/api";
 import type { ChatMessage, AskRequest } from "@/lib/types";
 
@@ -17,9 +17,27 @@ function makeMessage(
   };
 }
 
+// Bookkeeping for the exchange currently in flight, so stop() knows what to
+// undo. Cleared once the send settles (success, error, or stop).
+interface InFlightExchange {
+  query: string;
+  userMessageId: string;
+  assistantMessageId: string;
+}
+
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
+  // The composer's draft text lives here (not in Composer's own state) so
+  // stop() can restore the original query into it after undoing a send.
+  const [draft, setDraft] = useState("");
+
+  // The AbortController for the current send, held in a ref so stop() (a
+  // separate callback) can reach the same controller runSend created. A
+  // fresh controller is made per send — controllers are single-use.
+  const abortControllerRef = useRef<AbortController | null>(null);
+  // What to undo if stop() is called — null when no send is in flight.
+  const inFlightRef = useRef<InFlightExchange | null>(null);
 
   // Update one message (by id) with a partial patch.
   const patchMessage = useCallback(
@@ -37,6 +55,12 @@ export function useChat() {
     [],
   );
 
+  // Remove one message (by id) — used by stop() to undo the optimistic
+  // bubbles a send created.
+  const removeMessage = useCallback((id: string) => {
+    setMessages((current) => current.filter((message) => message.id !== id));
+  }, []);
+
   // Core send routine, parameterized by the history to send and the
   // assistant message id to write the answer into. The backend returns one
   // buffered JSON object, so we await the whole response and patch the answer
@@ -49,17 +73,28 @@ export function useChat() {
         history: history,
         user_id: "anon",
       };
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+
       try {
-        const response = await askApi(request);
+        const response = await askApi(request, abortController.signal);
         patchMessage(assistantId, {
           content: response.answer,
           sources: response.sources,
           status: "done",
         });
-      } catch {
+      } catch (error) {
+        // A user-initiated stop() already tore down both bubbles and
+        // restored the draft — surfacing this as an "error" status would
+        // fight with that undo, so it's swallowed here instead.
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
         patchMessage(assistantId, { status: "error" });
       } finally {
         setIsSending(false);
+        abortControllerRef.current = null;
+        inFlightRef.current = null;
       }
     },
     [patchMessage],
@@ -74,11 +109,36 @@ export function useChat() {
       const userMessage = makeMessage("user", trimmed, "done");
       const assistantMessage = makeMessage("assistant", "", "pending");
       const historyToSend = [...messages, userMessage];
+      inFlightRef.current = {
+        query: trimmed,
+        userMessageId: userMessage.id,
+        assistantMessageId: assistantMessage.id,
+      };
       setMessages((current) => [...current, userMessage, assistantMessage]);
       await runSend(trimmed, historyToSend, assistantMessage.id);
     },
     [messages, runSend],
   );
+
+  // stop() = "undo the send" (#50): abort the in-flight fetch, remove both
+  // bubbles the send created, and restore the typed query into the draft so
+  // the user can edit and resend. A no-op if nothing is in flight.
+  const stop = useCallback(() => {
+    const inFlight = inFlightRef.current;
+    if (inFlight === null) {
+      return;
+    }
+    abortControllerRef.current?.abort();
+    removeMessage(inFlight.userMessageId);
+    removeMessage(inFlight.assistantMessageId);
+    setDraft(inFlight.query);
+    // runSend's `finally` block also clears isSending/inFlightRef once the
+    // aborted askApi promise settles, but we clear them here too so the UI
+    // updates on the same tick as the click rather than waiting a
+    // microtask for the fetch rejection to propagate.
+    setIsSending(false);
+    inFlightRef.current = null;
+  }, [removeMessage]);
 
   const retryLast = useCallback(async () => {
     // Find the last user message and the assistant message after it.
@@ -104,13 +164,21 @@ export function useChat() {
       status: "pending",
       sources: undefined,
     });
+    inFlightRef.current = {
+      query: query,
+      userMessageId: messages[lastUserIndex].id,
+      assistantMessageId: assistantMessage.id,
+    };
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);
 
   return {
     messages: messages,
     isSending: isSending,
+    draft: draft,
+    setDraft: setDraft,
     sendMessage: sendMessage,
     retryLast: retryLast,
+    stop: stop,
   };
 }

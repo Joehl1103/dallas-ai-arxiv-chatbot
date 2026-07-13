@@ -1,22 +1,28 @@
 // chat-page/composer.tsx
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Composer: textarea + send button, inside a rounded card.
+ * Composer: textarea + send/stop button, inside a rounded card.
  * Submits on Enter (without Shift) or send button click.
  * Send is disabled when the draft is empty/whitespace or a send is in flight.
+ *
+ * The draft text is a controlled prop (not local state) so that stop() in
+ * useChat can restore the original query after undoing a send (#50).
  */
 export default function Composer({
+  draft,
+  onDraftChange,
   onSend,
+  onStop,
   isSending,
 }: {
+  draft: string;
+  onDraftChange: (text: string) => void;
   onSend: (text: string) => void;
+  onStop: () => void;
   isSending: boolean;
 }) {
-  const [draft, setDraft] = useState("");
-
   // Submit the draft if it has non-whitespace content.
   function submit() {
     const trimmed = draft.trim();
@@ -24,7 +30,7 @@ export default function Composer({
       return;
     }
     onSend(trimmed);
-    setDraft("");
+    onDraftChange("");
   }
 
   // Submit on Enter; allow Shift+Enter for newlines.
@@ -47,7 +53,7 @@ export default function Composer({
         role="textbox"
         aria-multiline="true"
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => onDraftChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Ask about your papers…"
         rows={1}
@@ -55,17 +61,30 @@ export default function Composer({
         style={{ border: "none" }}
       />
 
-      {/* Action row: send button, right-aligned */}
+      {/* Action row: send/stop button, right-aligned. While a send is in
+          flight the arrow becomes a stop control (#50) instead of being
+          disabled — the user can cancel instead of just waiting. */}
       <div className="flex justify-end pt-1">
-        <Button
-          variant="default"
-          size="icon"
-          onClick={submit}
-          disabled={!canSend}
-          aria-label="Send message"
-        >
-          ↑
-        </Button>
+        {isSending ? (
+          <Button
+            variant="default"
+            size="icon"
+            onClick={onStop}
+            aria-label="Stop"
+          >
+            ■
+          </Button>
+        ) : (
+          <Button
+            variant="default"
+            size="icon"
+            onClick={submit}
+            disabled={!canSend}
+            aria-label="Send message"
+          >
+            ↑
+          </Button>
+        )}
       </div>
     </div>
   );

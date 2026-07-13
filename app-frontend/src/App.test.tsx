@@ -24,6 +24,9 @@ describe("App routes", () => {
       isSending: false,
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
+      draft: "",
+      setDraft: vi.fn(),
+      stop: vi.fn(),
     });
   });
   afterEach(() => {

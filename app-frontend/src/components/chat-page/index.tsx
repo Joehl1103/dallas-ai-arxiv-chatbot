@@ -54,7 +54,13 @@ export default function ChatPage() {
         className="mx-auto w-full shrink-0"
         style={{ maxWidth: "720px", padding: "0 24px 8px" }}
       >
-        <Composer onSend={chat.sendMessage} isSending={chat.isSending} />
+        <Composer
+          draft={chat.draft}
+          onDraftChange={chat.setDraft}
+          onSend={chat.sendMessage}
+          onStop={chat.stop}
+          isSending={chat.isSending}
+        />
         <ChatFooter />
       </div>
     </div>
