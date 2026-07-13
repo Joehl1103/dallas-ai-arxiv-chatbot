@@ -14,6 +14,35 @@ rules), which are the canonical, executable documentation for style.
 
 ---
 
+## Session-only dark/light theme toggle (issue #57)
+
+**Decision:** Implemented the theme toggle that issue #2 deferred. A
+`ThemeProvider`/`useTheme` context (`src/theme.tsx`) owns `theme: "dark" |
+"light"`, wraps `<App />` in `main.tsx`, and syncs state to the DOM by
+toggling the `.dark` class on `<html>` in a `useEffect`. A `ThemeToggle`
+button (`src/components/theme-toggle.tsx`, Sun/Moon from `lucide-react`) sits
+in the shared `AppNav`, next to the hamburger menu button, so it appears
+top-right on every page.
+
+**Why:**
+
+- `index.css` already shipped complete light (`:root`) and dark (`.dark`)
+  shadcn token sets — every color was already driven by the `.dark` class, so
+  the only missing piece was a runtime toggle for that class. No color/token
+  work was needed.
+- Kept intentionally session-only (no `localStorage`, no `matchMedia`) per
+  product decision — reload always resets to dark, matching the existing
+  static default in `index.html`.
+
+**Consequences:**
+
+- `index.html` keeps its static `class="dark"` on `<html>` as the pre-mount
+  default; it matches the provider's initial state so there's no flash of the
+  wrong theme on first paint.
+- Full design: `docs/superpowers/specs/2026-07-12-theme-toggle-design.md`.
+
+---
+
 ## Home landing page + route restructure: "/" is now Home, chat moved to "/chat" (issue #61)
 
 **Decision:** Added a `/` landing page (`src/components/home-page/`) built
