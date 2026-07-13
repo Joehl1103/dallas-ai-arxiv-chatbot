@@ -12,10 +12,7 @@ export default function HomeFooter() {
       <a
         href="https://github.com/Joehl1103"
         target="_blank"
-        rel="noopener"
-        className="underline underline-offset-2 hover:text-foreground"
-      >
-        joehl1103
+        rel="noopener noreferrer"
       </a>{" "}
       and{" "}
       <a
