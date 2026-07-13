@@ -77,4 +77,18 @@ describe("Composer", () => {
     expect(props.onSend).toHaveBeenCalledWith("what is DPR?");
     expect(props.onDraftChange).toHaveBeenCalledWith("");
   });
+
+  // #50/CodeRabbit: submit() previously skipped the isSending check, so
+  // pressing Enter while a send was in flight fired a second onSend and
+  // clobbered useChat's single in-flight AbortController/inFlightRef.
+  it("does not submit on Enter while a send is already in flight", async () => {
+    const props = renderComposer({
+      isSending: true,
+      draft: "what is DPR?",
+    });
+
+    await userEvent.type(screen.getByRole("textbox"), "{Enter}");
+
+    expect(props.onSend).not.toHaveBeenCalled();
+  });
 });

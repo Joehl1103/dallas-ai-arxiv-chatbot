@@ -219,5 +219,42 @@ describe("useChat", () => {
       }).not.toThrow();
       expect(result.current.messages).toHaveLength(0);
     });
+
+    // CodeRabbit: stop() unconditionally removed both messages tracked on
+    // inFlightRef. During a normal send those messages were just created by
+    // this send, so removing them is the correct "undo". But retryLast()
+    // points inFlightRef at the *original* (pre-existing) question and
+    // reply, not new ones — so stopping a retry must NOT delete history,
+    // only put the reply back into an error state.
+    it("keeps the original question and reply when stopping a retry (does not delete history)", async () => {
+      vi.mocked(api.askApi).mockRejectedValueOnce(new Error("Failed to fetch"));
+      const { result } = renderHook(() => useChat());
+
+      await act(async () => {
+        await result.current.sendMessage("what is DPR?");
+      });
+      await waitFor(() =>
+        expect(result.current.messages[1].status).toBe("error"),
+      );
+
+      vi.mocked(api.askApi).mockImplementation(abortableAskApi());
+      let retryPromise: Promise<void>;
+      act(() => {
+        retryPromise = result.current.retryLast();
+      });
+      await waitFor(() => expect(result.current.isSending).toBe(true));
+
+      await act(async () => {
+        result.current.stop();
+        await retryPromise;
+      });
+
+      expect(result.current.messages).toHaveLength(2);
+      expect(result.current.messages[0]).toMatchObject({
+        role: "user",
+        content: "what is DPR?",
+      });
+      expect(result.current.messages[1].status).toBe("error");
+    });
   });
 });

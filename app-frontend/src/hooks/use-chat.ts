@@ -23,6 +23,11 @@ interface InFlightExchange {
   query: string;
   userMessageId: string;
   assistantMessageId: string;
+  // A fresh send() creates both messages, so stopping it should remove them
+  // (a true undo). A retry re-sends a pre-existing question and reuses its
+  // existing reply bubble, so stopping a retry must not delete that
+  // history — it should only put the reply back into an error state.
+  removeOptimisticMessages: boolean;
 }
 
 export function useChat() {
@@ -113,6 +118,7 @@ export function useChat() {
         query: trimmed,
         userMessageId: userMessage.id,
         assistantMessageId: assistantMessage.id,
+        removeOptimisticMessages: true,
       };
       setMessages((current) => [...current, userMessage, assistantMessage]);
       await runSend(trimmed, historyToSend, assistantMessage.id);
@@ -120,17 +126,24 @@ export function useChat() {
     [messages, runSend],
   );
 
-  // stop() = "undo the send" (#50): abort the in-flight fetch, remove both
-  // bubbles the send created, and restore the typed query into the draft so
-  // the user can edit and resend. A no-op if nothing is in flight.
+  // stop() = "undo the send" (#50): abort the in-flight fetch and restore
+  // the typed query into the draft so the user can edit and resend. For a
+  // fresh send this removes both bubbles it created (a true undo); for a
+  // retry the question and reply already existed before the retry, so they
+  // stay — the reply is just put back into an error state. A no-op if
+  // nothing is in flight.
   const stop = useCallback(() => {
     const inFlight = inFlightRef.current;
     if (inFlight === null) {
       return;
     }
     abortControllerRef.current?.abort();
-    removeMessage(inFlight.userMessageId);
-    removeMessage(inFlight.assistantMessageId);
+    if (inFlight.removeOptimisticMessages) {
+      removeMessage(inFlight.userMessageId);
+      removeMessage(inFlight.assistantMessageId);
+    } else {
+      patchMessage(inFlight.assistantMessageId, { status: "error" });
+    }
     setDraft(inFlight.query);
     // runSend's `finally` block also clears isSending/inFlightRef once the
     // aborted askApi promise settles, but we clear them here too so the UI
@@ -138,7 +151,7 @@ export function useChat() {
     // microtask for the fetch rejection to propagate.
     setIsSending(false);
     inFlightRef.current = null;
-  }, [removeMessage]);
+  }, [patchMessage, removeMessage]);
 
   const retryLast = useCallback(async () => {
     // Find the last user message and the assistant message after it.
@@ -168,6 +181,7 @@ export function useChat() {
       query: query,
       userMessageId: messages[lastUserIndex].id,
       assistantMessageId: assistantMessage.id,
+      removeOptimisticMessages: false,
     };
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);

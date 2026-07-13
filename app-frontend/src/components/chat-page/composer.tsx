@@ -25,6 +25,9 @@ export default function Composer({
 }) {
   // Submit the draft if it has non-whitespace content.
   function submit() {
+    if (isSending) {
+      return;
+    }
     const trimmed = draft.trim();
     if (trimmed.length === 0) {
       return;
