@@ -96,4 +96,67 @@ describe("createAgentClient", () => {
     expect((error as AgentServiceError).status).toBeUndefined()
     expect((error as AgentServiceError).message).toMatch(/unreachable/)
   })
+
+  // #50: ask() accepts an optional external AbortSignal (the backend threads
+  // in a signal tied to request.on('close')) and composes it with the
+  // existing per-call timeout, so either one aborts the fetch to the agent.
+  describe("external abort signal (#50 stop button)", () => {
+    test("ask() forwards a signal to fetch when no external signal is given", async () => {
+      const fetchMock = fetchStub(() => jsonResponse({ answer: "", sources: [] }))
+      vi.stubGlobal("fetch", fetchMock)
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000" })
+      await client.ask({ query: "q" })
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+    })
+
+    test("aborting the external signal aborts the fetch call", async () => {
+      // A fetch stub that actually respects the signal it's given, like the
+      // real fetch does — rejects with an AbortError if the signal is
+      // already aborted (or becomes aborted) before the response resolves.
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          const signal = init?.signal
+          if (signal?.aborted) {
+            reject(new DOMException("aborted", "AbortError"))
+            return
+          }
+          signal?.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "AbortError"))
+          })
+        })
+      })
+      vi.stubGlobal("fetch", fetchMock)
+
+      const externalController = new AbortController()
+      const client = createAgentClient({ baseUrl: "http://agent:8000" })
+      const askPromise = client.ask({ query: "q" }, externalController.signal)
+
+      externalController.abort()
+
+      await expect(askPromise).rejects.toBeInstanceOf(AgentServiceError)
+    })
+
+    test("the internal timeout still aborts the fetch when no external signal fires", async () => {
+      // Uses a very short timeout so the test doesn't wait for the real
+      // 120s default. Proves AbortSignal.any([...]) composition didn't
+      // silently drop the timeout branch.
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          const signal = init?.signal
+          signal?.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "TimeoutError"))
+          })
+        })
+      })
+      vi.stubGlobal("fetch", fetchMock)
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000", askTimeoutMs: 10 })
+      const error = await client.ask({ query: "q" }).catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentServiceError)
+    })
+  })
 })

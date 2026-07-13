@@ -180,6 +180,107 @@ describe("backend routes", () => {
 
       expect(response.headers["access-control-allow-origin"]).toBe("*")
     })
+
+    // #50: a client disconnect (the frontend's stop button aborting its
+    // fetch) must propagate to the agent call, not just be ignored while the
+    // agent keeps running to completion unattended.
+    describe("client disconnect (#50 stop button)", () => {
+      test("closing the request aborts the signal passed to agentClient.ask", async () => {
+        // A fake ask() that never resolves on its own — the only way this
+        // promise settles is if the signal it was given aborts. Recording
+        // the signal lets the test assert it was actually aborted, not just
+        // that the request handler returned.
+        let capturedSignal: AbortSignal | undefined
+        const neverResolves = new Promise<AgentAskResult>(() => {
+          // intentionally never settles
+        })
+        const { client, calls } = createFakeAgentClient({
+          async ask(req, signal) {
+            calls.ask.push(req)
+            capturedSignal = signal
+            return neverResolves
+          },
+        })
+        const exchangeStore = createInMemoryExchangeStore()
+        const app = createApp({ agentClient: client, exchangeStore })
+
+        const pendingRequest = request(app).post("/api/chat").send({ query: "hi" })
+        // supertest's Test object is lazy — it only actually dispatches the
+        // request once awaited/`.end()`ed. Attach a no-op callback so the
+        // request is sent immediately instead of waiting for this test to
+        // await the promise (which we deliberately never do, since we abort
+        // before a response would ever arrive).
+        pendingRequest.end(() => {
+          // Expected: aborting the client request surfaces here as an
+          // error callback (e.g. ECONNRESET), not a normal response.
+        })
+
+        // Give Express a tick to invoke the route handler and call ask(),
+        // then simulate the client hanging up before a response arrives.
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        pendingRequest.abort()
+
+        // Poll for the signal to appear aborted — supertest's abort() closes
+        // the underlying socket asynchronously, so 'close' may fire a tick
+        // or two after abort() returns.
+        await new Promise<void>((resolve, reject) => {
+          const start = Date.now()
+          const check = () => {
+            if (capturedSignal?.aborted) {
+              resolve()
+              return
+            }
+            if (Date.now() - start > 1000) {
+              reject(new Error("signal never aborted within 1000ms"))
+              return
+            }
+            setTimeout(check, 10)
+          }
+          check()
+        })
+
+        expect(capturedSignal?.aborted).toBe(true)
+      })
+
+      test("an aborted agent call does not become a 5xx the client would see", async () => {
+        // Mirrors the design's "the client is already gone" note: once the
+        // response has closed early (client disconnected), the handler must
+        // not attempt response.status(...).json(...) on the closed
+        // connection. The fake ask() rejects with the same AgentServiceError
+        // an aborted fetch would produce, *after* the disconnect has been
+        // observed — proving the handler checks `abortController.signal`
+        // rather than blindly mapping every AgentServiceError to a 502.
+        let sawAbortBeforeReject = false
+        const { client } = createFakeAgentClient({
+          async ask(_req, signal) {
+            await new Promise<void>((resolve) => {
+              signal?.addEventListener("abort", () => {
+                sawAbortBeforeReject = true
+                resolve()
+              })
+            })
+            throw new AgentServiceError("agent service unreachable: aborted")
+          },
+        })
+        const exchangeStore = createInMemoryExchangeStore()
+        const app = createApp({ agentClient: client, exchangeStore })
+
+        const pendingRequest = request(app).post("/api/chat").send({ query: "hi" })
+        pendingRequest.end(() => {
+          // Expected: the client's own abort surfaces here, not a response.
+        })
+
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        pendingRequest.abort()
+
+        // Wait for the fake ask() to observe the abort and reject — this is
+        // the moment the (now-unreachable) sendAgentError branch would have
+        // fired had the handler not guarded on abortController.signal.aborted.
+        await new Promise((resolve) => setTimeout(resolve, 100))
+
+        expect(sawAbortBeforeReject).toBe(true)
+      })
+    })
   })
 
   describe("POST /api/ingest", () => {

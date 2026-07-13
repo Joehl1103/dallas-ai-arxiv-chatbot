@@ -56,10 +56,37 @@ export function createApp(deps: AppDeps): Express {
       return
     }
 
+    // #50 (stop button): if the client disconnects (the frontend aborted its
+    // fetch), abort our own call to the agent instead of letting it run to
+    // completion with no one listening.
+    //
+    // We listen on `response.on('close')`, not `request.on('close')` — in
+    // Node's http module the *request* stream's 'close' event fires as soon
+    // as the client finishes sending the request body, which happens right
+    // after the request arrives and long before we've responded. The
+    // *response* stream's 'close' event, by contrast, only fires once
+    // either (a) we've finished sending our response, or (b) the underlying
+    // connection was torn down early — exactly the client-disconnect case
+    // we care about. `response.writableEnded` tells those two apart: it's
+    // true for (a) and still false for (b).
+    const abortController = new AbortController()
+    response.on("close", function onResponseClose() {
+      if (!response.writableEnded) {
+        abortController.abort()
+      }
+    })
+
     let result
     try {
-      result = await agentClient.ask({ query })
+      result = await agentClient.ask({ query }, abortController.signal)
     } catch (error) {
+      // The client is already gone — there is no one to send a response to,
+      // and calling response.status(...).json(...) on a closed connection
+      // would just throw. Silently stop instead of treating this as a
+      // server error.
+      if (abortController.signal.aborted) {
+        return
+      }
       if (error instanceof AgentServiceError) {
         sendAgentError(response, error, true)
         return

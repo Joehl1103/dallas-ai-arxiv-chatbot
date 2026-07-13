@@ -47,7 +47,14 @@ export class AgentServiceError extends Error {
 }
 
 export interface AgentClient {
-  ask(request: { query: string; k?: number; arxiv_id?: string }): Promise<AgentAskResult>
+  // `signal` (#50, stop button): an optional external AbortSignal, composed
+  // with the client's own per-call timeout. The backend threads in a signal
+  // tied to `request.on('close')` so a client disconnect aborts the fetch to
+  // the agent instead of letting it run to completion unattended.
+  ask(
+    request: { query: string; k?: number; arxiv_id?: string },
+    signal?: AbortSignal,
+  ): Promise<AgentAskResult>
   ingest(request: { arxiv_ids?: string[]; force?: boolean }): Promise<AgentIngestResult>
 }
 
@@ -69,14 +76,29 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
 
   // POST `body` to the agent at `path`, mapping every failure mode to
   // AgentServiceError so callers have a single catch target.
-  async function post<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+  //
+  // `externalSignal` (#50) lets a caller (handleChat, on client disconnect)
+  // abort this fetch from the outside. AbortSignal.any([...]) composes it
+  // with the per-call timeout so *either* one aborts the request — whichever
+  // fires first wins, same as if only one had been passed.
+  async function post<T>(
+    path: string,
+    body: unknown,
+    timeoutMs: number,
+    externalSignal?: AbortSignal,
+  ): Promise<T> {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs)
+    const signal = externalSignal
+      ? AbortSignal.any([timeoutSignal, externalSignal])
+      : timeoutSignal
+
     let response: Response
     try {
       response = await fetch(`${baseUrl}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal,
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
@@ -108,8 +130,8 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
   }
 
   return {
-    ask(request) {
-      return post<AgentAskResult>("/ask", request, askTimeoutMs)
+    ask(request, signal) {
+      return post<AgentAskResult>("/ask", request, askTimeoutMs, signal)
     },
     ingest(request) {
       return post<AgentIngestResult>("/ingest", request, ingestTimeoutMs)
