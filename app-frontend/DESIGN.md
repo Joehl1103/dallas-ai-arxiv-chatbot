@@ -14,6 +14,40 @@ rules), which are the canonical, executable documentation for style.
 
 ---
 
+## Home landing page + route restructure: "/" is now Home, chat moved to "/chat" (issue #61)
+
+**Decision:** Added a `/` landing page (`src/components/home-page/`) built
+from the imported "ArXiv RAG Home" mockup: a centered hero (✦ tile,
+"arxiv.chat" mono eyebrow, headline, subtitle), two CTAs ("Start chatting"
+→ `/chat`, "Manage papers" → `/ingest`), a real tech-stack summary + chip
+row (Ollama · Qdrant · FastAPI · Deep Agent · React/Vite · Express, replacing
+the mockup's `[PLACEHOLDER]` copy and "Placeholder 1-4" chips), and a footer
+credit linking to the two contributors' GitHub profiles. Since `/` now
+renders Home, the chat page moved to `/chat`; unknown paths redirect to `/`
+(Home) instead of the chat view. `app-nav.tsx`'s Home menu item — disabled
+with a "soon" pill since #54 — became a live entry routing to `/`.
+
+**Why:**
+
+- A RAG chatbot with no landing page drops a first-time visitor straight
+  into an empty chat composer with no context on what the app does or how
+  to seed it with papers; a hero + CTAs + tech-stack explainer gives that
+  orientation before asking for input.
+- Making `/` the landing page (rather than bolting Home onto some other
+  path) matches how the mockup was designed and how the menu's "Home"
+  label reads — a menu item literally called Home that didn't route to `/`
+  would be confusing.
+
+**Consequences:**
+
+- Any bookmarks/links assuming `/` = chat now land on Home instead; the
+  in-app CTA "Start chatting" is the replacement path to `/chat`.
+- The tech-stack chip list is hand-maintained prose, not generated from
+  `CLAUDE.md` or `package.json` — if the stack changes, update
+  `tech-stack.tsx` by hand.
+
+---
+
 ## "ArXiv RAG Chat Minimal" design import: hamburger nav, source dialog, reference sidebar, ingest dropzone (issue #54)
 
 **Decision:** Ported the visual language and interactions from a Claude

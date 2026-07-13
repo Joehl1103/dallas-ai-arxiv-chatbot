@@ -1,25 +1,24 @@
 // app-nav.tsx — the shared header navigation. A hamburger button opens a
 // dropdown menu (Home / Chat / Papers), per the "ArXiv RAG Chat Minimal"
-// design. Home has no route yet, so it renders disabled with a "soon" pill.
-// When a new routed view is added in App.tsx, add its entry to MENU_ITEMS.
+// design. All three items route to a real page (issue #61 turned Home from
+// a disabled placeholder into a live entry). When a new routed view is
+// added in App.tsx, add its entry to MENU_ITEMS.
 
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { cn } from "@/lib/utils";
 
-// One menu entry. `to` is omitted for items with no route yet (Home);
-// clicking those is a no-op because the item renders aria-disabled.
+// One menu entry.
 interface MenuItem {
   label: string;
-  to?: string;
+  to: string;
   // Matches the current route exactly, mirroring NavLink's `end` prop —
   // "/" would otherwise match every path as a prefix.
   matchExact?: boolean;
 }
 
 const MENU_ITEMS: MenuItem[] = [
-  { label: "Home" },
-  { label: "Chat", to: "/", matchExact: true },
+  { label: "Home", to: "/", matchExact: true },
+  { label: "Chat", to: "/chat" },
   { label: "Papers", to: "/ingest" },
 ];
 
@@ -48,11 +47,8 @@ export default function AppNav() {
     };
   }, [menuOpen]);
 
-  // Navigate to the clicked item's route (if it has one) and close the menu.
+  // Navigate to the clicked item's route and close the menu.
   function selectItem(item: MenuItem) {
-    if (!item.to) {
-      return;
-    }
     navigate(item.to);
     setMenuOpen(false);
   }
@@ -60,9 +56,6 @@ export default function AppNav() {
   // Whether this item's route matches the current location, for the active
   // green dot — same semantics as NavLink's `end` prop.
   function isActive(item: MenuItem): boolean {
-    if (!item.to) {
-      return false;
-    }
     if (item.matchExact) {
       return location.pathname === item.to;
     }
@@ -92,29 +85,16 @@ export default function AppNav() {
         >
           {MENU_ITEMS.map((item) => {
             const active = isActive(item);
-            const disabled = !item.to;
             return (
               <button
                 key={item.label}
                 type="button"
                 role="menuitem"
                 aria-current={active ? "page" : undefined}
-                aria-disabled={disabled}
-                disabled={disabled}
                 onClick={() => selectItem(item)}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors",
-                  disabled
-                    ? "cursor-not-allowed text-muted-foreground/60"
-                    : "text-foreground hover:bg-accent",
-                )}
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-accent"
               >
                 <span className="flex-1">{item.label}</span>
-                {disabled && (
-                  <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">
-                    soon
-                  </span>
-                )}
                 {active && (
                   <span
                     aria-hidden="true"

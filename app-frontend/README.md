@@ -1,10 +1,11 @@
 # arxiv.chat — Frontend
 
-The chat + ingest UI for `arxiv.chat`: a hamburger-menu nav, the chat column
-(header, reference sidebar, message thread with source-chip citations,
-composer, empty/error states), and the ingest/papers page (dropzone, status
-pills, success toast). Built with Vite + React + TypeScript + Tailwind v4 +
-shadcn v4.
+The home + chat + ingest UI for `arxiv.chat`: a hamburger-menu nav, a home
+landing page (hero, CTAs, tech-stack summary, footer credit), the chat
+column (header, reference sidebar, message thread with source-chip
+citations, composer, empty/error states), and the ingest/papers page
+(dropzone, status pills, success toast). Built with Vite + React +
+TypeScript + Tailwind v4 + shadcn v4.
 
 ## Stack
 
@@ -70,9 +71,10 @@ ChatPage (UI shell)
 - `src/lib/api.ts` — `askApi` / `ingestApi`: the only fetch call sites, throw on non-OK responses, return the parsed response body
 - `src/lib/arxiv-ids.ts` — the seed corpus: `CORPUS_PAPERS` (arXiv id + title per paper) plus the derived `HARDCODED_ARXIV_IDS` list. The reference sidebar reads the titles; the ingest page reads the id list. Titles are an interim hardcoded fixture until dynamic arXiv fetching lands (issue #65)
 - `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
-- `src/components/app-nav.tsx` — the hamburger menu (Home [disabled, "soon"], Chat, Papers), shared by both page headers
-- `src/components/chat-page/` — the chat UI: header, collapsible reference sidebar, message thread (source chips → `Source dialog`, shimmering retrieval/synthesis status while pending), composer, footer. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
-- `src/components/ingest-page/` — the ingest/papers page: a dashed dropzone that triggers the real ingest call, a paper list with per-paper status pills (queued/ingested/already indexed), result/error panels, and a success toast
+- `src/components/app-nav.tsx` — the hamburger menu (Home, Chat, Papers, all live routes), shared by every page header
+- `src/components/home-page/` — the `/` landing page: header, centered hero (✦ tile, eyebrow, headline, subtitle, "Start chatting"/"Manage papers" CTAs), a real tech-stack summary + chips, and the footer credit linking out to the two contributors' GitHub profiles
+- `src/components/chat-page/` — the `/chat` UI: header, collapsible reference sidebar, message thread (source chips → `Source dialog`, shimmering retrieval/synthesis status while pending), composer, footer. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
+- `src/components/ingest-page/` — the `/ingest` page: a dashed dropzone that triggers the real ingest call, a paper list with per-paper status pills (queued/ingested/already indexed), result/error panels, and a success toast
 - `src/components/ui/toast.tsx` — bottom-center auto-dismissing toast, used by the ingest page
 
 ## Scope / Future State
