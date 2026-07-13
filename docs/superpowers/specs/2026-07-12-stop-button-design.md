@@ -21,13 +21,13 @@ inventing a `/cancel` endpoint or request IDs. Each hop turns "the caller hung
 up" into "abort my downstream call," and the agent cancels its graph run
 cooperatively.
 
-```
+```text
 Frontend                 Backend                    Agent service
 ────────                 ───────                    ─────────────
-AbortController          request.on('close')        async /ask + Request
-  .abort()      ──▶      fires  ──▶  abort the  ──▶  is_disconnected() poll
-(fetch cancels)          fetch to /ask              → cancel graph.ainvoke() task
-                                                     → CancelledError at next
+AbortController          response.on('close')       async /ask + Request
+  .abort()      ──▶      fires (and !writableEnded)  is_disconnected() poll
+(fetch cancels)          ──▶  abort the         ──▶  → cancel graph.ainvoke() task
+                          fetch to /ask               → CancelledError at next
                                                        turn boundary (cooperative)
 ```
 
@@ -54,9 +54,13 @@ AbortController          request.on('close')        async /ask + Request
 
 ### Backend (`app-backend/`)
 
-- **`server.ts` / `handleChat`**: register `request.on('close')`. If the client
-  disconnects before the response is sent, abort an `AbortController` whose
-  signal is threaded into `agentClient.ask(...)`.
+- **`server.ts` / `handleChat`**: register `response.on('close')` (not
+  `request.on('close')` — the request stream's `'close'` event fires as soon
+  as the body finishes arriving, long before a disconnect). Guarded by
+  `!response.writableEnded` so it only fires for an early disconnect, not a
+  normal completed response. If the client disconnects before the response is
+  sent, abort an `AbortController` whose signal is threaded into
+  `agentClient.ask(...)`.
 - **`agent-client.ts`**: `post()` / `ask()` accept an optional external
   `AbortSignal` and **compose it with the existing `AbortSignal.timeout(...)`**
   (via `AbortSignal.any([...])` or equivalent) so either the 120s timeout or a

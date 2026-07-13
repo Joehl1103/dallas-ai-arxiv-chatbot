@@ -159,9 +159,9 @@ async def ask(request: AskRequest, http_request: Request) -> AskResult:
         raise HTTPException(
             status_code=502,
             detail=f"Agent did not answer via the corpus RAG tool: {error}",
-        )
+        ) from error
     except AskCancelledError as error:
-        raise HTTPException(status_code=499, detail=str(error))
+        raise HTTPException(status_code=499, detail=str(error)) from error
 
 
 @app.post("/ingest/sentence-window")

@@ -39,6 +39,16 @@ const AGENT_INGEST_RESULT: AgentIngestResult = {
   vector_size: 768,
 }
 
+// Let any already-queued microtasks (promise .then/.catch continuations)
+// run before the test keeps going. Deterministic, unlike a setTimeout
+// sleep — it doesn't guess a duration, it just yields to the microtask
+// queue a few times so pending async/await continuations settle.
+async function flushMicrotasks() {
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve()
+  }
+}
+
 // Hand-rolled fake agent client: records calls, returns canned results, and
 // can be flipped to throw — no mocking library needed.
 function createFakeAgentClient(overrides?: Partial<AgentClient>) {
@@ -190,7 +200,16 @@ describe("backend routes", () => {
         // promise settles is if the signal it was given aborts. Recording
         // the signal lets the test assert it was actually aborted, not just
         // that the request handler returned.
+        //
+        // `askInvoked` is a readiness signal: it resolves the moment the
+        // route handler has actually called ask() and captured the signal,
+        // so the test can abort deterministically instead of guessing with
+        // a fixed sleep (which flaked on a busy CI worker).
         let capturedSignal: AbortSignal | undefined
+        let resolveAskInvoked: () => void
+        const askInvoked = new Promise<void>((resolve) => {
+          resolveAskInvoked = resolve
+        })
         const neverResolves = new Promise<AgentAskResult>(() => {
           // intentionally never settles
         })
@@ -198,11 +217,20 @@ describe("backend routes", () => {
           async ask(req, signal) {
             calls.ask.push(req)
             capturedSignal = signal
+            resolveAskInvoked()
             return neverResolves
           },
         })
         const exchangeStore = createInMemoryExchangeStore()
         const app = createApp({ agentClient: client, exchangeStore })
+
+        // A second readiness signal: resolves once the abort has actually
+        // propagated to the signal, rather than polling on a timer.
+        const abortObserved = new Promise<void>((resolve) => {
+          askInvoked.then(() => {
+            capturedSignal?.addEventListener("abort", () => resolve())
+          })
+        })
 
         const pendingRequest = request(app).post("/api/chat").send({ query: "hi" })
         // supertest's Test object is lazy — it only actually dispatches the
@@ -215,32 +243,44 @@ describe("backend routes", () => {
           // error callback (e.g. ECONNRESET), not a normal response.
         })
 
-        // Give Express a tick to invoke the route handler and call ask(),
-        // then simulate the client hanging up before a response arrives.
-        await new Promise((resolve) => setTimeout(resolve, 50))
+        // Wait for the route handler to actually call ask() before
+        // simulating the client hanging up.
+        await askInvoked
         pendingRequest.abort()
-
-        // Poll for the signal to appear aborted — supertest's abort() closes
-        // the underlying socket asynchronously, so 'close' may fire a tick
-        // or two after abort() returns.
-        await new Promise<void>((resolve, reject) => {
-          const start = Date.now()
-          const check = () => {
-            if (capturedSignal?.aborted) {
-              resolve()
-              return
-            }
-            if (Date.now() - start > 1000) {
-              reject(new Error("signal never aborted within 1000ms"))
-              return
-            }
-            setTimeout(check, 10)
-          }
-          check()
-        })
+        await abortObserved
 
         expect(capturedSignal?.aborted).toBe(true)
       })
+
+      // Both tests below give the fake ask() a signal that only settles once
+      // the route handler has actually called ask() *and* the client abort
+      // has propagated to it — no fixed sleeps, so nothing races a slow CI
+      // worker. `askSettled` resolves right after the fake ask() throws, so
+      // awaiting it means the handler's `await agentClient.ask(...)` has
+      // returned control to the handler's catch block.
+      function createAbortThenRejectClient() {
+        let resolveAskInvoked: () => void
+        const askInvoked = new Promise<void>((resolve) => {
+          resolveAskInvoked = resolve
+        })
+        let resolveAskSettled: () => void
+        const askSettled = new Promise<void>((resolve) => {
+          resolveAskSettled = resolve
+        })
+        let capturedSignal: AbortSignal | undefined
+        const { client } = createFakeAgentClient({
+          async ask(_req, signal) {
+            capturedSignal = signal
+            resolveAskInvoked()
+            await new Promise<void>((resolve) => {
+              signal?.addEventListener("abort", () => resolve())
+            })
+            resolveAskSettled()
+            throw new AgentServiceError("agent service unreachable: aborted")
+          },
+        })
+        return { client, askInvoked, askSettled, getCapturedSignal: () => capturedSignal }
+      }
 
       test("an aborted agent call does not become a 5xx the client would see", async () => {
         // Mirrors the design's "the client is already gone" note: once the
@@ -250,18 +290,7 @@ describe("backend routes", () => {
         // an aborted fetch would produce, *after* the disconnect has been
         // observed — proving the handler checks `abortController.signal`
         // rather than blindly mapping every AgentServiceError to a 502.
-        let sawAbortBeforeReject = false
-        const { client } = createFakeAgentClient({
-          async ask(_req, signal) {
-            await new Promise<void>((resolve) => {
-              signal?.addEventListener("abort", () => {
-                sawAbortBeforeReject = true
-                resolve()
-              })
-            })
-            throw new AgentServiceError("agent service unreachable: aborted")
-          },
-        })
+        const { client, askInvoked, getCapturedSignal } = createAbortThenRejectClient()
         const exchangeStore = createInMemoryExchangeStore()
         const app = createApp({ agentClient: client, exchangeStore })
 
@@ -270,15 +299,13 @@ describe("backend routes", () => {
           // Expected: the client's own abort surfaces here, not a response.
         })
 
-        await new Promise((resolve) => setTimeout(resolve, 50))
+        await askInvoked
+        const sawAbortBeforeReject = new Promise<boolean>((resolve) => {
+          getCapturedSignal()?.addEventListener("abort", () => resolve(true))
+        })
         pendingRequest.abort()
 
-        // Wait for the fake ask() to observe the abort and reject — this is
-        // the moment the (now-unreachable) sendAgentError branch would have
-        // fired had the handler not guarded on abortController.signal.aborted.
-        await new Promise((resolve) => setTimeout(resolve, 100))
-
-        expect(sawAbortBeforeReject).toBe(true)
+        expect(await sawAbortBeforeReject).toBe(true)
       })
 
       test("does not persist an exchange when the client disconnects before the agent responds", async () => {
@@ -288,14 +315,7 @@ describe("backend routes", () => {
         // rather than inferring it from reading the code: the fake ask()
         // rejects once it observes the abort, exactly like a real aborted
         // fetch would, and we then check the store directly.
-        const { client } = createFakeAgentClient({
-          async ask(_req, signal) {
-            await new Promise<void>((resolve) => {
-              signal?.addEventListener("abort", () => resolve())
-            })
-            throw new AgentServiceError("agent service unreachable: aborted")
-          },
-        })
+        const { client, askInvoked, askSettled } = createAbortThenRejectClient()
         const exchangeStore = createInMemoryExchangeStore()
         const app = createApp({ agentClient: client, exchangeStore })
 
@@ -304,13 +324,16 @@ describe("backend routes", () => {
           // Expected: the client's own abort surfaces here, not a response.
         })
 
-        await new Promise((resolve) => setTimeout(resolve, 50))
+        await askInvoked
         pendingRequest.abort()
-
-        // Give the fake ask() time to observe the abort, reject, and let the
-        // handler's catch block run (and, if this test is meant to fail,
-        // time for a wrongly-placed exchangeStore.create() to run too).
-        await new Promise((resolve) => setTimeout(resolve, 100))
+        // askSettled resolves the instant the fake ask() rejects, which is
+        // the same microtask the handler's `await agentClient.ask(...)`
+        // throws in — but the handler's own catch block (including its
+        // `await exchangeStore.create(...)`, if any) still needs a few more
+        // microtask turns to run. flushMicrotasks lets that continuation
+        // finish deterministically, with no real-time sleep to race.
+        await askSettled
+        await flushMicrotasks()
 
         expect(await exchangeStore.list()).toEqual([])
       })
