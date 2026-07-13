@@ -108,7 +108,7 @@ describe("ChatPage", () => {
 
     // The indicator is a status region so screen readers announce the wait.
     expect(
-      screen.getByRole("status", { name: /assistant is typing/i }),
+      screen.getByRole("status", { name: /assistant is thinking/i }),
     ).toBeInTheDocument();
   });
 
