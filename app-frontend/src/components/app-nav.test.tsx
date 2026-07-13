@@ -1,10 +1,11 @@
 // app-nav.test.tsx
 //
-// AppNav is now a hamburger button that opens a dropdown menu (Home/Chat/
+// AppNav is a hamburger button that opens a dropdown menu (Home/Chat/
 // Papers), per the "ArXiv RAG Chat Minimal" design. These tests lock the
 // interaction: closed by default, opens on click, marks the active route,
-// disables the not-yet-built Home item, navigates on item click, and closes
-// on an item click or an outside click.
+// navigates on item click, and closes on an item click or an outside click.
+// Per issue #61, Home is now a live route ("/") — no more disabled "soon"
+// item — and Chat moved off the root path to "/chat".
 
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -35,19 +36,27 @@ describe("AppNav", () => {
     ).toBeInTheDocument();
   });
 
-  it("disables the Home item and marks it 'soon'", async () => {
-    render(<AppNav />, { wrapper: MemoryRouter });
-
-    await userEvent.click(screen.getByRole("button", { name: /menu/i }));
-    const homeItem = screen.getByRole("menuitem", { name: /home/i });
-
-    expect(homeItem).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText(/soon/i)).toBeInTheDocument();
-  });
-
-  it("marks the current route's item active", async () => {
+  it("marks the Home item active on the home route", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
+        <AppNav />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /menu/i }));
+
+    expect(screen.getByRole("menuitem", { name: /home/i })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.getByRole("menuitem", { name: /chat/i }),
+    ).not.toHaveAttribute("aria-current", "page");
+  });
+
+  it("marks the Chat item active on the chat route", async () => {
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
         <AppNav />
       </MemoryRouter>,
     );
@@ -61,6 +70,20 @@ describe("AppNav", () => {
     expect(
       screen.getByRole("menuitem", { name: /papers/i }),
     ).not.toHaveAttribute("aria-current", "page");
+  });
+
+  it("navigates to / when Home is clicked and closes the menu", async () => {
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <AppNav />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /menu/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /home/i }));
+
+    // Menu closes after navigating.
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   });
 
   it("navigates to /ingest when Papers is clicked and closes the menu", async () => {
