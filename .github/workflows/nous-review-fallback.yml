@@ -38,7 +38,7 @@ jobs:
             core.setOutput('base_ref', pr.base.ref);
             core.setOutput('head_sha', pr.head.sha);
 
-      - uses: alibaba/open-code-review@main
+      - uses: alibaba/open-code-review@8e37eca2ede15765ef70f765360a7255fc418f38 # v1.7.7
         with:
           llm_url: https://inference-api.nousresearch.com/v1
           llm_auth_token: ${{ secrets.NOUS_API_KEY }}
