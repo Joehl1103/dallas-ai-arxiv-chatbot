@@ -14,6 +14,13 @@ COPY . .
 
 EXPOSE 8000
 
+# Reinstall deps at container start (not just build time) so a newly-added
+# requirement is picked up when the container is recreated/restarted, without
+# --build. The bind-mount delivers new code live, but installed packages live in
+# the image; without this the two drift apart and imports fail at runtime. When
+# nothing changed, pip finds everything already satisfied and this is near-instant.
+# `exec` replaces the shell so uvicorn becomes PID 1 and receives Docker's
+# stop/restart signals directly (otherwise the shell swallows them).
 # --host 0.0.0.0 makes the server reachable from outside the container;
 # --reload restarts uvicorn when the mounted source changes.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["sh", "-c", "pip install --no-cache-dir -q -r requirements.txt && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]

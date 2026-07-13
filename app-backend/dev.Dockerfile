@@ -13,5 +13,12 @@ COPY . .
 
 EXPOSE 3001
 
+# Reinstall deps at container start (not just build time) so a newly-added
+# package is picked up when the container is recreated/restarted, without
+# --build. The bind-mount and the anonymous node_modules volume both persist
+# across restarts, so without this the installed packages drift apart from
+# package.json. When nothing changed, npm reconciles against the lockfile quickly.
+# `exec` replaces the shell so the dev server becomes PID 1 and receives Docker's
+# stop/restart signals directly (otherwise the shell swallows them).
 # tsx watch restarts the server when the mounted source changes.
-CMD ["npm", "run", "dev"]
+CMD ["sh", "-c", "npm install && exec npm run dev"]
