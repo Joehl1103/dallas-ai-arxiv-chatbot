@@ -11,16 +11,10 @@ export default function HomeHeader() {
     <header className="relative flex h-14 shrink-0 items-center border-b border-border px-[18px]">
       <AppNav />
       <div className="pointer-events-none absolute left-1/2 top-1/2 max-w-[60%] -translate-x-1/2 -translate-y-1/2 text-center">
-        <p
-          className="truncate text-sm font-semibold leading-tight"
-          style={{ fontSize: "14px" }}
-        >
+        <p className="truncate text-sm font-semibold leading-tight">
           arXiv chat
         </p>
-        <p
-          className="text-muted-foreground leading-tight"
-          style={{ fontSize: "11px" }}
-        >
+        <p className="text-muted-foreground text-[11px] leading-tight">
           retrieval-grounded reading
         </p>
       </div>
