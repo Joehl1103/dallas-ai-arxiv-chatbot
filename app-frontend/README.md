@@ -1,14 +1,18 @@
 # arxiv.chat — Frontend
 
-The UI-only chat interface for `arxiv.chat`. Renders the chat column (header, message thread, composer, error/empty states). Built with Vite + React + TypeScript + Tailwind v4 + shadcn v4.
+The chat + ingest UI for `arxiv.chat`: a hamburger-menu nav, the chat column
+(header, reference sidebar, message thread with source-chip citations,
+composer, empty/error states), and the ingest/papers page (dropzone, status
+pills, success toast). Built with Vite + React + TypeScript + Tailwind v4 +
+shadcn v4.
 
 ## Stack
 
 - **Runtime:** React 19 + TypeScript
 - **Build tool:** Vite 8
-- **Styles:** Tailwind CSS v4 + shadcn v4 chat components
-- **Font:** Geist variable
-- **Tests:** Vitest + Testing Library (12 tests)
+- **Styles:** Tailwind CSS v4 + shadcn v4 chat components, zinc dark palette
+- **Fonts:** Geist Sans (self-hosted via `@fontsource-variable/geist`) + Geist Mono (Google Fonts, for arXiv ids/filenames/chunk text)
+- **Tests:** Vitest + Testing Library
 - **Prerequisites:** Node 20+
 
 ## Setup
@@ -20,7 +24,7 @@ npm install
 # Start the dev server (http://localhost:5173)
 npm run dev
 
-# Run tests (12/12 should pass)
+# Run tests
 npm test
 
 # Production build
@@ -62,21 +66,23 @@ ChatPage (UI shell)
               └── fetch → ${VITE_API_URL}/api/chat  →  parsed AskResponse JSON
 ```
 
-- `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`)
-- `src/lib/api.ts` — `askApi`: posts to `/api/chat`, throws on non-OK responses, returns the parsed `AskResponse`
+- `src/lib/types.ts` — shared contract types (`ChatMessage`, `AskRequest`, `AskResponse`, `Source`, `Usage`, `Role`). `Source` carries optional `chunk_id`/`score`/`arxiv_id` for the richer citation data the agent service computes, which the current `/api/chat` contract doesn't forward yet — UI reading them degrades gracefully rather than fabricating values.
+- `src/lib/api.ts` — `askApi` / `ingestApi`: the only fetch call sites, throw on non-OK responses, return the parsed response body
+- `src/lib/arxiv-ids.ts` — the shared arXiv-id seed corpus, read by both the ingest page and the chat page's reference sidebar
 - `src/hooks/use-chat.ts` — manages message list, writes the answer + sources onto the assistant turn, error state + retry
-- `src/components/chat-page/` — the chat UI. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
-- `src/components/ingest-page/` — the ingest stub page, same convention; all its panels are direct children of the page so they sit as flat files next to `index.tsx`
+- `src/components/app-nav.tsx` — the hamburger menu (Home [disabled, "soon"], Chat, Papers), shared by both page headers
+- `src/components/chat-page/` — the chat UI: header, collapsible reference sidebar, message thread (source chips → `Source dialog`, shimmering retrieval/synthesis status while pending), composer, footer. The folder tree mirrors the component tree: one file per component, and a sub-component with children of its own becomes a folder whose `index.tsx` is the parent (`chat-turn/` → `assistant-bubble/` → `sources/`)
+- `src/components/ingest-page/` — the ingest/papers page: a dashed dropzone that triggers the real ingest call, a paper list with per-paper status pills (queued/ingested/already indexed), result/error panels, and a success toast
+- `src/components/ui/toast.tsx` — bottom-center auto-dismissing toast, used by the ingest page
 
 ## Scope / Future State
 
-This build covers the chat column only. The following are intentionally deferred:
+Deliberately deferred, tracked as gaps rather than fabricated in the UI:
 
-- Left sidebar (session history, Documents, Preferences, user profile)
-- Relations tab (paper-relationship graph)
-- Streaming status line and SOURCES citation cards
-- Attachment and Voice composer buttons
-- Model selector chip
-- Dark/light theme toggle
+- Real token streaming for chat responses (issue #22) — the pending-state status line is a timed label cycle over the existing unary `/api/chat` call, not a live stream
+- Reference sidebar paper titles/descriptions/per-paper ingest status — no backend route returns this yet; the sidebar shows only the arXiv id list
+- Source dialog's cosine-score badge — only renders when `Source.score` is present; the current backend contract strips it (see `app-backend/src/server.ts`'s `narrowSource`)
+- Real drag-and-drop PDF upload — the dropzone triggers the existing hardcoded-corpus ingest call
+- Left sidebar (session history, Documents, Preferences, user profile), Relations tab, model selector chip, dark/light theme toggle
 
-See `docs/superpowers/plans/2026-06-30-arxiv-chatbot-ui.md` (Future State section) and `docs/reference/design/` for the full design reference.
+See `docs/superpowers/plans/2026-06-30-arxiv-chatbot-ui.md` and `docs/reference/design/` for the original design reference.

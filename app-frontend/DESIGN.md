@@ -14,6 +14,53 @@ rules), which are the canonical, executable documentation for style.
 
 ---
 
+## "ArXiv RAG Chat Minimal" design import: hamburger nav, source dialog, reference sidebar, ingest dropzone (issue #54)
+
+**Decision:** Ported the visual language and interactions from a Claude
+Design mockup (`design-import/ArXiv RAG Chat Minimal.dc.html`) onto the
+existing chat + ingest pages, rather than rebuilding either page from
+scratch. Concretely: the always-visible Chat/Ingest nav links became a
+hamburger menu with an active-route indicator; source citations became
+clickable chips that open a Source dialog; the three-dot typing indicator
+became a shimmering "Retrieval agent · searching Qdrant" → "QA agent ·
+synthesizing" status line; a collapsible reference sidebar was added to the
+chat page; the ingest page's plain button became a dashed dropzone with
+per-paper status pills and a success toast; Geist Sans (self-hosted) and
+Geist Mono (Google Fonts) now actually load.
+
+**Why:**
+
+- The mockup is a visual/interaction spec, not runnable code — its embedded
+  mock JS runtime and demo `PAPERS`/`answerFor()` fixtures were replaced
+  with a spec comment before import and were never copied into the app.
+  Everything here reads from the real `useChat`/`ingestApi` state.
+- Restyling in place (rather than a rewrite) keeps the DI pattern, the
+  single `lib/api.ts` fetch seam, and all existing tests' intent intact.
+
+**Consequences / known gaps** (deliberately not faked):
+
+- The real app is unary (`POST /api/chat` returns one buffered response);
+  there's no token streaming yet (tracked separately in issue #22). The
+  status line is a timed label cycle for the single pending request, not a
+  live progress feed.
+- The Source dialog's "cosine `<score>`" badge only renders when
+  `Source.score` is present. The current `/api/chat` contract strips
+  `chunk_id`/`score`/`arxiv_id` before the response reaches the frontend
+  (see `app-backend/src/server.ts`'s `narrowSource`) even though the agent
+  service computes them — widening that contract is a backend change, out
+  of scope for this frontend-only pass.
+- The reference sidebar lists only arXiv ids. The design's mockup shows
+  per-paper titles, descriptions, and an ingest-status dot, but no backend
+  route surfaces that data to the frontend yet (only the flat
+  `HARDCODED_ARXIV_IDS` seed list, now shared via `lib/arxiv-ids.ts`).
+- The ingest dropzone still triggers the same hardcoded-corpus batch
+  ingest call; there's no real drag-and-drop PDF upload behind it. Status
+  pills reflect the real call's lifecycle (queued while in flight, then
+  ingested/already-indexed from the response), not a simulated per-file
+  queued→parsing→ingested progression.
+
+---
+
 ## Backend seam: single `askApi` function, stubbed backend (issue #2)
 
 **Decision:** All backend communication goes through one function, `askApi` in
