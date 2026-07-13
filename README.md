@@ -92,6 +92,15 @@ All four CI jobs run automatically on every push and pull request via
 three test layers above map to four jobs). Every suite is hermetic — no Ollama,
 Qdrant, or network — so CI stays fast and deterministic.
 
+### Code review
+
+CodeRabbit reviews PRs automatically but is capped on the free tier (4
+PRs/hour). If it's rate-limited, a repo collaborator can comment
+**`@nous full review`** on the PR to trigger
+`.github/workflows/nous-review-fallback.yml` — a manual fallback that reviews
+the diff via the Nous Research API (`z-ai/glm-5.2`) using
+`alibaba/open-code-review`.
+
 The agent-service pytest suite exercises the `/ask` pipeline with the retriever
 and LLM faked, so it runs without Ollama or Qdrant.
 
