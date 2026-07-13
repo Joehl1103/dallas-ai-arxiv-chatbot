@@ -81,11 +81,11 @@ describe("HomePage", () => {
       "https://github.com/Joehl1103",
     );
     expect(joehl1103Link).toHaveAttribute("target", "_blank");
-    expect(joehl1103Link).toHaveAttribute("rel", "noopener");
+    expect(joehl1103Link).toHaveAttribute("rel", "noopener noreferrer");
 
     const hvmehtaLink = screen.getByRole("link", { name: "hvmehta" });
     expect(hvmehtaLink).toHaveAttribute("href", "https://github.com/hvmehta");
     expect(hvmehtaLink).toHaveAttribute("target", "_blank");
-    expect(hvmehtaLink).toHaveAttribute("rel", "noopener");
+    expect(hvmehtaLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 });
