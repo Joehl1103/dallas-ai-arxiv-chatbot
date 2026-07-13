@@ -86,6 +86,10 @@ Request flow: browser → frontend (`VITE_API_URL`, default `http://localhost:30
 - **Integration** (`test/integration/`): spawns the real backend as a subprocess (`helpers/backend.ts`) pointed at an in-process fake agent (`helpers/fake-agent.ts`), asserts the HTTP contract. No live credentials or network.
 - The Python `agent-service/scripts/test_*.py` are manual smoke scripts, not a pytest suite.
 
+## CI / code review
+
+CodeRabbit reviews PRs automatically but is capped on the free tier (4 PRs/hour). When it hits that limit, a repo collaborator can comment `@nous full review` on the PR to trigger `.github/workflows/nous-review-fallback.yml` — a manual fallback that runs `alibaba/open-code-review` against the diff using the Nous Research API (`z-ai/glm-5.2`). Requires the `NOUS_API_KEY` repo secret; restricted to comments from repo owners/members/collaborators.
+
 ## Docs
 
 `docs/reference/` holds the original two-sided architecture and design bundle; `docs/superpowers/` holds the frontend spec/plan. `app-frontend/DESIGN.md` records the visual design decisions.
