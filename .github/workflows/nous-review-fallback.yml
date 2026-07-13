@@ -1,0 +1,48 @@
+name: Nous Review Fallback
+
+# Manual fallback for AI code review when CodeRabbit's free tier is rate
+# limited. Comment "@nous full review" on a PR to trigger a review via the
+# Nous Research API (GLM-5.2), using open-code-review's OpenAI-compatible
+# provider support. Does nothing on any other comment.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    name: Review via Nous (GLM-5.2)
+    # issue_comment fires for both issues and PRs; only PR comments matching
+    # the trigger phrase, from a repo collaborator, should run a review.
+    # association check prevents outside commenters from spending the
+    # Nous API quota on arbitrary PRs (including forks).
+    if: >
+      github.event.issue.pull_request != null &&
+      contains(github.event.comment.body, '@nous full review') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve PR refs
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+            core.setOutput('base_ref', pr.base.ref);
+            core.setOutput('head_sha', pr.head.sha);
+
+      - uses: alibaba/open-code-review@main
+        with:
+          llm_url: https://inference-api.nousresearch.com/v1
+          llm_auth_token: ${{ secrets.NOUS_API_KEY }}
+          llm_model: z-ai/glm-5.2
+          llm_use_anthropic: 'false'
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
