@@ -280,6 +280,40 @@ describe("backend routes", () => {
 
         expect(sawAbortBeforeReject).toBe(true)
       })
+
+      test("does not persist an exchange when the client disconnects before the agent responds", async () => {
+        // exchangeStore.create() only runs after `await agentClient.ask(...)`
+        // resolves (server.ts) — if the request handler returns early on an
+        // aborted signal, that line is never reached. This test proves it
+        // rather than inferring it from reading the code: the fake ask()
+        // rejects once it observes the abort, exactly like a real aborted
+        // fetch would, and we then check the store directly.
+        const { client } = createFakeAgentClient({
+          async ask(_req, signal) {
+            await new Promise<void>((resolve) => {
+              signal?.addEventListener("abort", () => resolve())
+            })
+            throw new AgentServiceError("agent service unreachable: aborted")
+          },
+        })
+        const exchangeStore = createInMemoryExchangeStore()
+        const app = createApp({ agentClient: client, exchangeStore })
+
+        const pendingRequest = request(app).post("/api/chat").send({ query: "hi" })
+        pendingRequest.end(() => {
+          // Expected: the client's own abort surfaces here, not a response.
+        })
+
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        pendingRequest.abort()
+
+        // Give the fake ask() time to observe the abort, reject, and let the
+        // handler's catch block run (and, if this test is meant to fail,
+        // time for a wrongly-placed exchangeStore.create() to run too).
+        await new Promise((resolve) => setTimeout(resolve, 100))
+
+        expect(await exchangeStore.list()).toEqual([])
+      })
     })
   })
 
