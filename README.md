@@ -28,10 +28,12 @@ docker compose -f docker-compose.dev.yaml up --build
 Then open the frontend at http://localhost:5173. Source is bind-mounted, so
 edits hot-reload inside the containers without rebuilding.
 
-Each service reinstalls its dependencies at container startup, so a new
-dependency in `requirements.txt` or `package.json` is picked up on the next
-plain `up` — you only need `--build` for changes to a `dev.Dockerfile` or its
-base image.
+Each service reinstalls its dependencies at container startup. So after adding a
+dependency to `requirements.txt` or `package.json`, recreate or restart the
+service to rerun that install — `docker compose -f docker-compose.dev.yaml up`
+(which recreates changed services) or `docker compose -f docker-compose.dev.yaml
+restart <service>`. No `--build` needed; that's only for changes to a
+`dev.Dockerfile` or its base image.
 
 Seed the vector database once before the first chat (same as below):
 
