@@ -32,6 +32,29 @@ export const FAKE_INGEST_RESULT = {
   total_sections: 8,
   total_chunks: 42,
   vector_size: 768,
+}
+
+// A canned /corpus result, shaped like the agent's GET /corpus (issue #65):
+// the seed-corpus-union-indexed rows the sidebar and ingest page render.
+export const FAKE_CORPUS_RESULT = {
+  papers: [
+    {
+      arxiv_id: "2004.04906",
+      title: "Dense Passage Retrieval for Open-Domain Question Answering",
+      abstract: "Open-domain question answering relies on efficient passage retrieval...",
+      authors: ["Vladimir Karpukhin", "Barlas Oguz"],
+      published: "2020-04-10T17:59:15Z",
+      indexed: true,
+    },
+    {
+      arxiv_id: "2002.08909",
+      title: "REALM: Retrieval-Augmented Language Model Pre-Training",
+      abstract: "",
+      authors: [],
+      published: "",
+      indexed: false,
+    },
+  ],
 };
 
 // A running fake agent: where to point AGENT_SERVICE_URL, and how to stop it.
@@ -52,6 +75,11 @@ export function startFakeAgent(): Promise<RunningFakeAgent> {
       if (request.method === "POST" && request.url === "/ingest") {
         response.setHeader("Content-Type", "application/json");
         response.end(JSON.stringify(FAKE_INGEST_RESULT));
+        return;
+      }
+      if (request.method === "GET" && request.url === "/corpus") {
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify(FAKE_CORPUS_RESULT));
         return;
       }
       response.statusCode = 404;
