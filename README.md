@@ -101,6 +101,23 @@ PRs/hour). If it's rate-limited, a repo collaborator can comment
 the diff via the Nous Research API (`z-ai/glm-5.2`) using
 `alibaba/open-code-review`.
 
+### Issue triage agent
+
+`.github/workflows/issue-triage.yml` runs daily (and on manual
+`workflow_dispatch`) to review every open issue and flag drift between the
+tracker and the repo: overlapping/duplicate issues, issues that already
+shipped, merged-PR-but-still-open issues, unstructured placeholders, and
+low-activity issues. It never mutates any issue except the single pinned
+**"🧹 Issue Triage Report"** issue it owns — every finding is a suggestion
+plus a copy-pasteable `gh` command for a human to run. Deterministic checks
+(`.github/scripts/issue_triage/flags.py`) always run; semantic judgment
+(overlap clustering, already-done detection) uses the same Nous Research API
+as the review fallback above, and degrades to deterministic-only findings if
+that call fails. See
+`docs/superpowers/specs/2026-07-14-issue-triage-agent-design.md` for the full
+design and `.github/scripts/issue_triage/test/` for its offline pytest suite
+(`cd .github/scripts/issue_triage && python -m pytest`).
+
 The agent-service pytest suite exercises the `/ask` pipeline with the retriever
 and LLM faked, so it runs without Ollama or Qdrant.
 
