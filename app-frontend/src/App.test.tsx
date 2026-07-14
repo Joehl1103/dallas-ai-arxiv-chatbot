@@ -1,7 +1,8 @@
 // frontend/src/App.test.tsx
 //
-// Locks the route table: "/" renders the chat view, "/ingest" the ingest
-// view, and unknown paths fall back to chat.
+// Locks the route table: "/" renders the home landing page, "/chat" the
+// chat view, "/ingest" the ingest view, and unknown paths fall back to
+// home (the conventional landing behavior for an unmatched path).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -30,8 +31,17 @@ describe("App routes", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the chat page at /", () => {
+  it("renders the home page at /", () => {
     renderAt("/");
+    expect(
+      screen.getByRole("heading", {
+        name: /ask your arxiv papers, get answers that cite their sources\./i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the chat page at /chat", () => {
+    renderAt("/chat");
     expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
   });
 
@@ -42,8 +52,12 @@ describe("App routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("redirects unknown paths to the chat page", () => {
+  it("redirects unknown paths to the home page", () => {
     renderAt("/no-such-page");
-    expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: /ask your arxiv papers, get answers that cite their sources\./i,
+      }),
+    ).toBeInTheDocument();
   });
 });

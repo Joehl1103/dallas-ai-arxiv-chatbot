@@ -3,30 +3,30 @@
 import AppNav from "@/components/app-nav";
 
 /**
- * Static header: title + subtitle, 56 px tall with a bottom border, plus the
- * app navigation on the right. Text is presentational demo text — no wiring
- * needed.
+ * Static header: the hamburger nav on the left, title + subtitle centered
+ * absolutely (per the design), 56 px tall with a bottom border. Text is
+ * presentational demo text — no wiring needed.
  */
 export default function ChatHeader() {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-[18px]">
-      <div className="min-w-0">
-        {/* Title: 14px/600, truncates */}
+    <header className="relative flex h-14 shrink-0 items-center border-b border-border px-[18px]">
+      <AppNav />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 max-w-[60%] -translate-x-1/2 -translate-y-1/2 text-center">
+        {/* Title: 15px/600, truncates */}
         <p
-          className="truncate text-sm font-semibold leading-tight"
-          style={{ fontSize: "14px" }}
+          className="truncate font-semibold leading-tight"
+          style={{ fontSize: "15px" }}
         >
-          DPR vs sparse retrieval
+          arXiv chat
         </p>
         {/* Subtitle: 11px, muted */}
         <p
           className="text-muted-foreground leading-tight"
           style={{ fontSize: "11px" }}
         >
-          qwen2.5:7b · Ollama · 5 agents
+          retrieval-grounded reading
         </p>
       </div>
-      <AppNav />
     </header>
   );
 }

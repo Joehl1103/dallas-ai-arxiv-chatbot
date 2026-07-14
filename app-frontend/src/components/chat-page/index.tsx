@@ -11,6 +11,7 @@ import EmptyState from "./empty-state";
 import ChatTurn from "./chat-turn";
 import Composer from "./composer";
 import ChatFooter from "./chat-footer";
+import ReferenceSidebar from "./reference-sidebar";
 
 /**
  * ChatPage: the full chat column.
@@ -25,37 +26,45 @@ export default function ChatPage() {
     <div className="flex h-screen flex-col bg-background text-foreground">
       <ChatHeader />
 
-      {/* Message thread: centered column, max-width 720px */}
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        <div
-          className="mx-auto w-full flex flex-col flex-1"
-          style={{ maxWidth: "720px", padding: "24px" }}
-        >
-          {/* Empty state when no messages */}
-          {!hasMessages && <EmptyState />}
+      {/* Body: reference sidebar (relatively positioned so its floating
+          toggle button anchors correctly) + the main chat column. */}
+      <div className="relative flex flex-1 min-h-0">
+        <ReferenceSidebar />
 
-          {/* Message list */}
-          {hasMessages && (
-            <div className="flex flex-col gap-4">
-              {chat.messages.map((message) => (
-                <ChatTurn
-                  key={message.id}
-                  message={message}
-                  onRetry={chat.retryLast}
-                />
-              ))}
+        <div className="flex flex-1 min-w-0 flex-col">
+          {/* Message thread: centered column, max-width 640px */}
+          <div className="flex flex-1 flex-col overflow-y-auto">
+            <div
+              className="mx-auto w-full flex flex-col flex-1"
+              style={{ maxWidth: "640px", padding: "20px" }}
+            >
+              {/* Empty state when no messages */}
+              {!hasMessages && <EmptyState />}
+
+              {/* Message list */}
+              {hasMessages && (
+                <div className="flex flex-col gap-4">
+                  {chat.messages.map((message) => (
+                    <ChatTurn
+                      key={message.id}
+                      message={message}
+                      onRetry={chat.retryLast}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Composer + footer: centered, max-width 720px */}
-      <div
-        className="mx-auto w-full shrink-0"
-        style={{ maxWidth: "720px", padding: "0 24px 8px" }}
-      >
-        <Composer onSend={chat.sendMessage} isSending={chat.isSending} />
-        <ChatFooter />
+          {/* Composer + footer: centered, max-width 640px */}
+          <div
+            className="mx-auto w-full shrink-0"
+            style={{ maxWidth: "640px", padding: "0 20px 8px" }}
+          >
+            <Composer onSend={chat.sendMessage} isSending={chat.isSending} />
+            <ChatFooter />
+          </div>
+        </div>
       </div>
     </div>
   );

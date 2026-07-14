@@ -50,7 +50,7 @@ describe("ChatPage", () => {
     expect(sendMessage).toHaveBeenCalledWith("what is RAG?");
   });
 
-  it("renders the sources beneath an assistant answer", () => {
+  it("renders a source chip beneath an assistant answer, opening the Source dialog on click", async () => {
     vi.mocked(useChatModule.useChat).mockReturnValue({
       messages: [
         { id: "1", role: "user", content: "what is DPR?", status: "done" },
@@ -76,13 +76,20 @@ describe("ChatPage", () => {
 
     render(<ChatPage />, { wrapper: MemoryRouter });
 
-    // The source title, section, and snippet all appear in the UI. The
-    // citation line renders "[1] title · section" as sibling text nodes, so
-    // substring matchers are used rather than exact-string matches.
-    expect(screen.getByText(/Dense Passage Retrieval/)).toBeInTheDocument();
-    expect(screen.getByText(/Method/)).toBeInTheDocument();
+    // The chip shows the title and section tag; the snippet is only shown
+    // once the Source dialog is opened.
+    expect(screen.getByText("Dense Passage Retrieval")).toBeInTheDocument();
+    expect(screen.getByText("Method")).toBeInTheDocument();
     expect(
-      screen.getByText(/We encode passages with a dense encoder/),
+      screen.queryByText(/We encode passages with a dense encoder/),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Dense Passage Retrieval/ }),
+    );
+
+    expect(
+      screen.getByText("We encode passages with a dense encoder."),
     ).toBeInTheDocument();
   });
 
@@ -99,10 +106,10 @@ describe("ChatPage", () => {
 
     render(<ChatPage />, { wrapper: MemoryRouter });
 
-    // The indicator is a status region so screen readers announce the wait.
-    expect(
-      screen.getByRole("status", { name: /assistant is typing/i }),
-    ).toBeInTheDocument();
+    // The indicator is a status region so screen readers announce the wait;
+    // its name comes from the visible phase label (no static aria-label).
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/retrieval agent.*searching qdrant/i);
   });
 
   it("hides the typing indicator once the assistant message is done", () => {

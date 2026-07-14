@@ -72,7 +72,7 @@ Request flow: browser → frontend (`VITE_API_URL`, default `http://localhost:30
 
 ### Frontend structure
 
-`ChatPage` (in `src/components/chat-page/`) → `useChat` hook (message state, optimistic updates, pending placeholder patched in place, error/Retry state) → `lib/api.ts` (the only fetch call site). Page components live in per-page folders (`chat-page/`, `ingest-page/`) with an `index.tsx` plus sub-components. `lib/types.ts` mirrors the backend contract.
+Routes: `/` is the home landing page (`HomePage`, hero + CTAs + tech-stack summary + footer credit), `/chat` is `ChatPage`, `/ingest` is `IngestPage`; unknown paths redirect to `/`. `ChatPage` (in `src/components/chat-page/`) → `useChat` hook (message state, optimistic updates, pending placeholder patched in place, error/Retry state) → `lib/api.ts` (the only fetch call site). Page components live in per-page folders (`home-page/`, `chat-page/`, `ingest-page/`) with an `index.tsx` plus sub-components. `lib/types.ts` mirrors the backend contract.
 
 ### Agent service structure (`agent-service/`)
 
