@@ -74,6 +74,16 @@ async function createSessionForExchange(
   });
 }
 
+// The agent client parses the agent's JSON response without runtime
+// validation, so a malformed response could put a null/undefined/empty
+// arxiv_id on a citation despite the AgentSourceCitation type saying
+// otherwise. Filtering here (rather than trusting the type) keeps a bad
+// citation from aborting the whole chat transaction on a Prisma upsert
+// error.
+function hasValidArxivId(source: AgentSourceCitation): boolean {
+  return typeof source.arxiv_id === "string" && source.arxiv_id.trim() !== "";
+}
+
 // Upserts a papers row per cited source, keyed by arxiv_id. We upsert
 // (not just create) because the same paper is cited across many
 // exchanges — the catalog should grow organically without duplicate rows.
@@ -192,8 +202,9 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
           user.id,
           input.query,
         );
-        const papers = await upsertPapersForSources(tx, input.sources);
-        const citationInputs = buildCitationCreateInputs(input.sources, papers);
+        const validSources = input.sources.filter(hasValidArxivId);
+        const papers = await upsertPapersForSources(tx, validSources);
+        const citationInputs = buildCitationCreateInputs(validSources, papers);
 
         return tx.exchange.create({
           data: {

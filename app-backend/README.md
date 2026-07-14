@@ -27,22 +27,24 @@ npm run dev      # boots on http://localhost:3001 (override with PORT)
 
 ## Configuration
 
-| Env var | Default | Purpose |
-|---|---|---|
-| `PORT` | `3001` | Port the Express server listens on |
-| `AGENT_SERVICE_URL` | `http://localhost:8000` | Base URL of the agent service |
-| `DATABASE_URL` | `postgresql://app:app@localhost:5432/arxiv_chatbot` | Postgres connection string (Prisma) |
+| Env var             | Default                 | Purpose                                                          |
+| ------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `PORT`              | `3001`                  | Port the Express server listens on                               |
+| `AGENT_SERVICE_URL` | `http://localhost:8000` | Base URL of the agent service                                    |
+| `DATABASE_URL`      | unset (in-memory store) | Set to a Postgres connection string to enable Prisma persistence |
 
 See `.env.example`. Note `npm run dev` (tsx) does not auto-load a `.env`
 file — export the variables in your shell.
 
 ## Persistence
 
-Chat data (users, sessions, exchanges, citations), the paper catalog, and
-per-user ingestion records live in Postgres, managed through
-[Prisma](https://www.prisma.io/). The schema is defined in
-`prisma/schema.prisma` and mirrors the DDL in
-`docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
+Chat data (users, sessions, exchanges, citations) and the paper catalog live
+in Postgres, managed through [Prisma](https://www.prisma.io/), when
+`DATABASE_URL` is set. The schema is defined in `prisma/schema.prisma` and
+mirrors the DDL in `docs/superpowers/specs/2026-07-07-postgres-schema-design.md`.
+The schema also has a `user_papers` join table for per-user ingestion
+records, but the store doesn't populate it yet — `POST /api/ingest` only
+seeds the shared vector database, not a per-user record.
 
 `src/index.ts` picks the exchange store at startup: if `DATABASE_URL` is set
 it constructs a `PrismaClient` and uses `createPrismaExchangeStore`; if not,
@@ -81,11 +83,11 @@ npm test         # Vitest unit tests (fake agent client, supertest against the a
 
 ## Endpoints
 
-| Method | Path | Behavior |
-|---|---|---|
-| GET | `/health` | `{ "status": "ok" }` |
-| POST | `/api/chat` | body `{ query, history?, user_id? }` → calls the agent's `/ask`, stores an `Exchange`, returns `{ answer, sources, usage, trace_id }`. `trace_id` is the stored exchange's id. `history` is accepted but not yet forwarded; `usage` is zeroed until the agent reports token accounting. |
-| POST | `/api/ingest` | body `{ arxiv_ids?, force? }` (or empty) → proxies the agent's `/ingest` and echoes its pipeline summary. Empty body ingests the agent's default paper set. |
+| Method | Path          | Behavior                                                                                                                                                                                                                                                                                |
+| ------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`     | `{ "status": "ok" }`                                                                                                                                                                                                                                                                    |
+| POST   | `/api/chat`   | body `{ query, history?, user_id? }` → calls the agent's `/ask`, stores an `Exchange`, returns `{ answer, sources, usage, trace_id }`. `trace_id` is the stored exchange's id. `history` is accepted but not yet forwarded; `usage` is zeroed until the agent reports token accounting. |
+| POST   | `/api/ingest` | body `{ arxiv_ids?, force? }` (or empty) → proxies the agent's `/ingest` and echoes its pipeline summary. Empty body ingests the agent's default paper set.                                                                                                                             |
 
 Bootstrap flow: papers must be ingested before `/api/chat` can answer —
 `curl -X POST localhost:3001/api/ingest -H 'Content-Type: application/json' -d '{}'`
