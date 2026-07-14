@@ -26,7 +26,10 @@ EXPOSE 3001
 # Then regenerate the Prisma client — the bind-mount overlays the host's
 # app-backend/ on top of this image, which wipes out node_modules/.prisma from
 # the image build, so it must be rebuilt to match the current schema.prisma.
+# Then apply pending migrations — `prisma generate` only builds the client,
+# it doesn't touch the database, so a fresh Postgres container has no tables
+# until this runs, and the server crashes on its first query without it.
 # `exec` replaces the shell so the dev server becomes PID 1 and receives Docker's
 # stop/restart signals directly (otherwise the shell swallows them).
 # tsx watch restarts the server when the mounted source changes.
-CMD ["sh", "-c", "npm install && npx prisma generate && exec npm run dev"]
+CMD ["sh", "-c", "npm install && npx prisma generate && npx prisma migrate deploy && exec npm run dev"]

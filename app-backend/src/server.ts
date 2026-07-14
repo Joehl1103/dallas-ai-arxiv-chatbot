@@ -71,12 +71,23 @@ export function createApp(deps: AppDeps): Express {
       throw error;
     }
 
-    const exchange = await exchangeStore.create({
-      query,
-      answer: result.answer,
-      sources: result.sources,
-      user_id: typeof user_id === "string" && user_id !== "" ? user_id : "anon",
-    });
+    let exchange;
+    try {
+      exchange = await exchangeStore.create({
+        query,
+        answer: result.answer,
+        sources: result.sources,
+        user_id:
+          typeof user_id === "string" && user_id !== "" ? user_id : "anon",
+      });
+    } catch (error) {
+      // A store failure (e.g. Postgres unreachable) shouldn't leak a stack
+      // trace to the client — log it server-side and return a generic 500.
+      console.error("Failed to persist exchange:", error);
+      const body: ErrorResponse = { error: "Failed to save chat exchange" };
+      response.status(500).json(body);
+      return;
+    }
 
     const body: AskResponse = {
       answer: result.answer,
