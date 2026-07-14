@@ -8,11 +8,16 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import App from "./App";
 import * as useChatModule from "@/hooks/use-chat";
+import { ThemeProvider } from "@/theme";
 
+// App's header renders ThemeToggle, so the route table tests need
+// ThemeProvider in addition to the router context.
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
     </MemoryRouter>,
   );
 }

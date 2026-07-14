@@ -9,12 +9,23 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { ThemeProvider } from "@/theme";
 import HomePage from "./index";
+import type { ReactNode } from "react";
 
-// HomePage's header renders AppNav, which needs router context, so every
-// render is wrapped in MemoryRouter.
+// HomePage's header renders AppNav, which needs router context (MemoryRouter)
+// and theme context (ThemeProvider, for the header's ThemeToggle), so every
+// render is wrapped in both.
+function AllProviders({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <ThemeProvider>{children}</ThemeProvider>
+    </MemoryRouter>
+  );
+}
+
 function renderHomePage() {
-  return render(<HomePage />, { wrapper: MemoryRouter });
+  return render(<HomePage />, { wrapper: AllProviders });
 }
 
 describe("HomePage", () => {

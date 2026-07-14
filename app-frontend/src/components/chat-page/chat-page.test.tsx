@@ -5,9 +5,20 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import ChatPage from "./index";
 import * as useChatModule from "@/hooks/use-chat";
+import { ThemeProvider } from "@/theme";
+import type { ReactNode } from "react";
 
-// Renders are wrapped in MemoryRouter because the page's header nav uses
-// NavLink, which needs a router context.
+// Renders are wrapped in MemoryRouter (the header nav uses NavLink, which
+// needs a router context) and ThemeProvider (the header's ThemeToggle needs
+// the theme context).
+function AllProviders({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <ThemeProvider>{children}</ThemeProvider>
+    </MemoryRouter>
+  );
+}
+
 describe("ChatPage", () => {
   beforeEach(() => {
     vi.spyOn(useChatModule, "useChat");
@@ -27,7 +38,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
 
     expect(screen.getByText("hello")).toBeInTheDocument();
     expect(screen.getByText("hi there")).toBeInTheDocument();
@@ -42,7 +53,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
     const input = screen.getByRole("textbox");
     await userEvent.type(input, "what is RAG?");
     await userEvent.keyboard("{Enter}");
@@ -74,7 +85,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
 
     // The chip shows the title and section tag; the snippet is only shown
     // once the Source dialog is opened.
@@ -104,7 +115,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
 
     // The indicator is a status region so screen readers announce the wait;
     // its name comes from the visible phase label (no static aria-label).
@@ -123,7 +134,7 @@ describe("ChatPage", () => {
       retryLast: vi.fn(),
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
@@ -140,7 +151,7 @@ describe("ChatPage", () => {
       retryLast: retryLast,
     });
 
-    render(<ChatPage />, { wrapper: MemoryRouter });
+    render(<ChatPage />, { wrapper: AllProviders });
     const retryButton = screen.getByRole("button", { name: /retry/i });
     await userEvent.click(retryButton);
 

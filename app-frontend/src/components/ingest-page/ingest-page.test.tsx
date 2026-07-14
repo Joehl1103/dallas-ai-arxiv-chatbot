@@ -6,6 +6,19 @@ import { MemoryRouter } from "react-router";
 import IngestPage, { HARDCODED_ARXIV_IDS } from "./index";
 import * as api from "@/lib/api";
 import type { IngestResponse } from "@/lib/types";
+import { ThemeProvider } from "@/theme";
+import type { ReactNode } from "react";
+
+// Renders are wrapped in MemoryRouter (the header nav uses NavLink, which
+// needs a router context) and ThemeProvider (the header's ThemeToggle needs
+// the theme context).
+function AllProviders({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <ThemeProvider>{children}</ThemeProvider>
+    </MemoryRouter>
+  );
+}
 
 // A minimal well-formed ingest result for the success path.
 const sampleResponse: IngestResponse = {
@@ -18,8 +31,6 @@ const sampleResponse: IngestResponse = {
   vector_size: 768,
 };
 
-// Renders are wrapped in MemoryRouter because the page's header nav uses
-// NavLink, which needs a router context.
 describe("IngestPage", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -27,7 +38,7 @@ describe("IngestPage", () => {
   });
 
   it("renders the hardcoded arXiv IDs", () => {
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
 
     for (const id of HARDCODED_ARXIV_IDS) {
       expect(screen.getByText(`arXiv:${id}`)).toBeInTheDocument();
@@ -39,7 +50,7 @@ describe("IngestPage", () => {
       .spyOn(api, "ingestApi")
       .mockResolvedValue(sampleResponse);
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
@@ -53,7 +64,7 @@ describe("IngestPage", () => {
   it("shows the ingest summary on success", async () => {
     vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
@@ -74,7 +85,7 @@ describe("IngestPage", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await user.click(screen.getByRole("button", { name: /ingest papers/i }));
 
     // The toast appears immediately on success...
@@ -92,7 +103,7 @@ describe("IngestPage", () => {
   it("marks indexed papers as 'ingested' and skipped ones as 'already indexed'", async () => {
     vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
@@ -112,7 +123,7 @@ describe("IngestPage", () => {
       new Error("Backend responded with status 502"),
     );
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
@@ -132,7 +143,7 @@ describe("IngestPage", () => {
       new Promise<IngestResponse>(() => {}),
     );
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
