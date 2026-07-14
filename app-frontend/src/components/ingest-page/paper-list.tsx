@@ -1,6 +1,10 @@
 // ingest-page/paper-list.tsx
+//
+// Renders the corpus's papers by real title (from useCorpus / GET
+// /api/corpus, issue #65) instead of a hardcoded id list, each with a
+// status pill reflecting the real ingestApi call's lifecycle.
 
-import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
+import type { CorpusPaper } from "@/lib/types";
 
 // The status pill shown per paper, driven by the real ingestApi call's
 // lifecycle (not a simulated per-file progression — the backend ingests the
@@ -42,11 +46,14 @@ function pillLabel(status: PaperStatus): string {
 /**
  * The list of papers that will be sent to the ingest endpoint, each with a
  * status pill reflecting the real ingestApi call's lifecycle (see
- * `statusFor`, passed down from the page).
+ * `statusFor`, passed down from the page). Renders the paper's real title;
+ * the arXiv id still shows underneath in mono, matching the prior layout.
  */
 export default function PaperList({
+  papers,
   statusFor,
 }: {
+  papers: CorpusPaper[];
   statusFor: (id: string) => PaperStatus;
 }) {
   return (
@@ -55,11 +62,11 @@ export default function PaperList({
         Papers to ingest
       </p>
       <ul className="flex flex-col gap-2">
-        {HARDCODED_ARXIV_IDS.map((id) => {
-          const status = statusFor(id);
+        {papers.map((paper) => {
+          const status = statusFor(paper.arxiv_id);
           return (
             <li
-              key={id}
+              key={paper.arxiv_id}
               className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3"
             >
               {/* Document glyph, matches the design's 📄 icon tile */}
@@ -70,11 +77,12 @@ export default function PaperList({
                 📄
               </div>
               <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{paper.title}</p>
                 <p
-                  className="truncate text-sm font-medium"
+                  className="truncate text-[11px] text-muted-foreground"
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
-                  arXiv:{id}
+                  arXiv:{paper.arxiv_id}
                 </p>
               </div>
               {status !== "idle" && (

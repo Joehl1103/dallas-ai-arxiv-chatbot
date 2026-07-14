@@ -1,10 +1,11 @@
 // ingest-page/index.tsx
 //
 // Stub ingest page: a scaffold for the future PDF-ingestion UI. Today it
-// shows a hardcoded list of arXiv IDs and a dropzone that POSTs them to the
-// backend's /api/ingest, rendering the loading / result / error states plus
-// a success toast. Every sub-component is a direct child of the page, so
-// each lives in its own flat file in this folder.
+// shows the corpus's papers (real titles, from useCorpus / GET /api/corpus,
+// issue #65) and a dropzone that POSTs their ids to the backend's
+// /api/ingest, rendering the loading / result / error states plus a success
+// toast. Every sub-component is a direct child of the page, so each lives in
+// its own flat file in this folder.
 
 import { useState } from "react";
 import IngestHeader from "./ingest-header";
@@ -13,14 +14,10 @@ import Dropzone from "./dropzone";
 import IngestResult from "./ingest-result";
 import IngestError from "./ingest-error";
 import Toast from "@/components/ui/toast";
-import { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
+import { useCorpus } from "@/hooks/use-corpus";
 import { ingestApi } from "@/lib/api";
 import type { IngestResponse } from "@/lib/types";
 import type { PaperStatus } from "./paper-list";
-
-// Re-export the seed corpus so existing imports from "@/components/ingest-page"
-// (e.g. the test file) keep working.
-export { HARDCODED_ARXIV_IDS } from "@/lib/arxiv-ids";
 
 // The ingest call's lifecycle, driving which result panel renders.
 type IngestStatus = "idle" | "loading" | "success" | "error";
@@ -31,6 +28,7 @@ type IngestStatus = "idle" | "loading" | "success" | "error";
  * toast.
  */
 export default function IngestPage() {
+  const { papers, isLoading: isCorpusLoading } = useCorpus();
   const [status, setStatus] = useState<IngestStatus>("idle");
   const [result, setResult] = useState<IngestResponse | null>(null);
   const [showToast, setShowToast] = useState(false);
@@ -39,7 +37,8 @@ export default function IngestPage() {
     setStatus("loading");
     setResult(null);
     try {
-      const response = await ingestApi({ arxiv_ids: HARDCODED_ARXIV_IDS });
+      const arxivIds = papers.map((paper) => paper.arxiv_id);
+      const response = await ingestApi({ arxiv_ids: arxivIds });
       setResult(response);
       setStatus("success");
       setShowToast(true);
@@ -83,7 +82,12 @@ export default function IngestPage() {
         >
           <Dropzone onIngest={runIngest} isLoading={isLoading} />
 
-          <PaperList statusFor={statusFor} />
+          {isCorpusLoading && (
+            <p className="text-xs text-muted-foreground">Loading papers…</p>
+          )}
+          {!isCorpusLoading && (
+            <PaperList papers={papers} statusFor={statusFor} />
+          )}
 
           {status === "success" && result && <IngestResult result={result} />}
           {status === "error" && <IngestError />}

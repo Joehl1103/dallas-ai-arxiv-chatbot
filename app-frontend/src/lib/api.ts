@@ -1,6 +1,7 @@
 import type {
   AskRequest,
   AskResponse,
+  CorpusResponse,
   IngestRequest,
   IngestResponse,
 } from "./types";
@@ -53,5 +54,26 @@ export async function ingestApi(
   }
 
   const data: IngestResponse = await response.json();
+  return data;
+}
+
+// Fetches the corpus: every paper's real arXiv metadata (title, abstract,
+// authors, published) merged with real indexed status. This is the only
+// paper-shaped data the frontend ever holds — the reference sidebar and the
+// ingest page both read from this instead of a hardcoded id list. Throws on
+// a non-OK response; network errors propagate to the caller.
+export async function fetchCorpus(
+  signal?: AbortSignal,
+): Promise<CorpusResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/corpus`, {
+    method: "GET",
+    signal: signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Backend responded with status ${response.status}`);
+  }
+
+  const data: CorpusResponse = await response.json();
   return data;
 }

@@ -1,0 +1,93 @@
+// frontend/src/hooks/use-corpus.test.ts
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { useCorpus } from "./use-corpus";
+import * as api from "@/lib/api";
+import type { CorpusResponse } from "@/lib/types";
+
+// A well-formed corpus response with one indexed and one not-yet-indexed
+// paper, so tests can assert on both states.
+const sampleCorpus: CorpusResponse = {
+  papers: [
+    {
+      arxiv_id: "2004.04906",
+      title: "Dense Passage Retrieval for Open-Domain Question Answering",
+      abstract: "Open-domain question answering relies on efficient retrieval.",
+      authors: ["Vladimir Karpukhin"],
+      published: "2020-04-10T17:59:15Z",
+      indexed: true,
+    },
+    {
+      arxiv_id: "2002.08909",
+      title: "REALM: Retrieval-Augmented Language Model Pre-Training",
+      abstract: "",
+      authors: [],
+      published: "",
+      indexed: false,
+    },
+  ],
+};
+
+describe("useCorpus", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("starts in a loading state with no papers", () => {
+    // A promise that never settles keeps the hook in the loading state so
+    // the test can inspect it before the fetch resolves.
+    vi.spyOn(api, "fetchCorpus").mockReturnValue(
+      new Promise<CorpusResponse>(() => {}),
+    );
+
+    const { result } = renderHook(() => useCorpus());
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.papers).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("loads the corpus on mount and exposes the papers", async () => {
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
+
+    const { result } = renderHook(() => useCorpus());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(result.current.papers).toEqual(sampleCorpus.papers);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("sets an error and clears loading when fetchCorpus rejects", async () => {
+    vi.spyOn(api, "fetchCorpus").mockRejectedValue(
+      new Error("Backend responded with status 502"),
+    );
+
+    const { result } = renderHook(() => useCorpus());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(result.current.error).toBeInstanceOf(Error);
+    expect(result.current.papers).toEqual([]);
+  });
+
+  it("refetch() re-runs fetchCorpus and can recover from a prior error", async () => {
+    vi.spyOn(api, "fetchCorpus")
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(sampleCorpus);
+
+    const { result } = renderHook(() => useCorpus());
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+    });
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.papers).toEqual(sampleCorpus.papers);
+  });
+});
