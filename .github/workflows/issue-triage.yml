@@ -1,0 +1,68 @@
+name: Issue Triage Agent
+
+# Daily scheduled review of every open issue: flags likely-duplicate
+# issues, issues whose outcome already shipped, merged-PR-but-still-open
+# issues, unstructured placeholders, and low-activity issues. Publishes
+# (never mutates other issues) a single pinned "🧹 Issue Triage Report"
+# issue for a human to act on. See docs/superpowers/specs/
+# 2026-07-14-issue-triage-agent-design.md for the full design.
+on:
+  schedule:
+    # 09:00 UTC daily. Cron schedules in GitHub Actions only accept UTC.
+    - cron: "0 9 * * *"
+  workflow_dispatch: {}
+
+# Least privilege: the agent only ever edits/creates the one report issue
+# it owns, and only reads repo content (git log, gh issue/pr metadata). It
+# must never be able to write to pull requests or repo contents.
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  triage:
+    name: Gather, judge, and publish the triage report
+    runs-on: ubuntu-latest
+    steps:
+      # Full history (fetch-depth: 0) so gather.py's `git log --grep` can
+      # search the entire commit history for issue references, not just
+      # the most recent commit that actions/checkout defaults to.
+      - name: Checkout with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install script dependencies
+        run: pip install requests
+        working-directory: .github/scripts/issue_triage
+
+      - name: Gather bundle.json from open issues + repo activity
+        run: python gather.py
+        working-directory: .github/scripts/issue_triage
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # judge.py never raises: any Nous API failure (network, non-200,
+      # unparseable JSON) is caught internally and the step degrades to
+      # deterministic-only findings, so this step always succeeds and the
+      # pipeline always reaches publish.py.
+      - name: Judge bundle via Nous API (GLM-5.2)
+        run: python judge.py
+        working-directory: .github/scripts/issue_triage
+        env:
+          NOUS_API_KEY: ${{ secrets.NOUS_API_KEY }}
+
+      - name: Render findings into report markdown
+        run: python render.py
+        working-directory: .github/scripts/issue_triage
+
+      - name: Publish report issue
+        run: python publish.py
+        working-directory: .github/scripts/issue_triage
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
