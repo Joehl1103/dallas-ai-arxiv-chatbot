@@ -6,6 +6,7 @@ import {
   AgentServiceError,
   type AgentAskResult,
   type AgentClient,
+  type AgentCorpusResult,
   type AgentIngestResult,
   type AgentSourceCitation,
 } from "./agent-client";
@@ -42,10 +43,27 @@ const AGENT_INGEST_RESULT: AgentIngestResult = {
   vector_size: 768,
 };
 
+const AGENT_CORPUS_RESULT: AgentCorpusResult = {
+  papers: [
+    {
+      arxiv_id: "2004.04906",
+      title: "Dense Passage Retrieval for Open-Domain Question Answering",
+      abstract: "Open-domain question answering relies on efficient passage retrieval...",
+      authors: ["Vladimir Karpukhin", "Barlas Oguz"],
+      published: "2020-04-10T17:59:15Z",
+      indexed: true,
+    },
+  ],
+};
+
 // Hand-rolled fake agent client: records calls, returns canned results, and
 // can be flipped to throw — no mocking library needed.
 function createFakeAgentClient(overrides?: Partial<AgentClient>) {
-  const calls: { ask: unknown[]; ingest: unknown[] } = { ask: [], ingest: [] };
+  const calls: { ask: unknown[]; ingest: unknown[]; corpus: number } = {
+    ask: [],
+    ingest: [],
+    corpus: 0,
+  };
   const client: AgentClient = {
     async ask(req) {
       calls.ask.push(req);
@@ -54,6 +72,10 @@ function createFakeAgentClient(overrides?: Partial<AgentClient>) {
     async ingest(req) {
       calls.ingest.push(req);
       return AGENT_INGEST_RESULT;
+    },
+    async corpus() {
+      calls.corpus += 1;
+      return AGENT_CORPUS_RESULT;
     },
     ...overrides,
   };
@@ -310,6 +332,47 @@ describe("backend routes", () => {
 
       expect(response.status).toBe(502);
       expect(response.body.hint).toBeUndefined();
+    });
+  });
+
+  describe("GET /api/corpus", () => {
+    test("proxies the agent's corpus result verbatim", async () => {
+      const { app, calls } = buildApp();
+      const response = await request(app).get("/api/corpus");
+
+      expect(response.status).toBe(200);
+      expect(calls.corpus).toBe(1);
+      expect(response.body).toEqual(AGENT_CORPUS_RESULT);
+    });
+
+    test("maps an agent 5xx to 502 without the ingest hint — /corpus is a read, not an ingest problem", async () => {
+      const { app } = buildApp({
+        async corpus() {
+          throw new AgentServiceError(
+            "agent service responded 500 on /corpus: boom",
+            500,
+          );
+        },
+      });
+      const response = await request(app).get("/api/corpus");
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toMatch(/500/);
+      expect(response.body.hint).toBeUndefined();
+    });
+
+    test("maps a network failure to 502", async () => {
+      const { app } = buildApp({
+        async corpus() {
+          throw new AgentServiceError(
+            "agent service unreachable at http://x/corpus: refused",
+          );
+        },
+      });
+      const response = await request(app).get("/api/corpus");
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toMatch(/unreachable/);
     });
   });
 });

@@ -33,6 +33,22 @@ export interface AgentIngestResult {
   vector_size: number
 }
 
+// One row of the agent's GET /corpus response — arXiv metadata merged with
+// real indexed status. `authors` is a list because a paper can have several.
+export interface AgentCorpusPaper {
+  arxiv_id: string
+  title: string
+  abstract: string
+  authors: string[]
+  published: string
+  indexed: boolean
+}
+
+// The agent's GET /corpus response body.
+export interface AgentCorpusResult {
+  papers: AgentCorpusPaper[]
+}
+
 // Thrown for any failed agent call. `status` is the agent's HTTP status for
 // non-2xx responses, and undefined for network errors / timeouts — callers
 // use that distinction to pick an error message.
@@ -49,35 +65,49 @@ export class AgentServiceError extends Error {
 export interface AgentClient {
   ask(request: { query: string; k?: number; arxiv_id?: string }): Promise<AgentAskResult>
   ingest(request: { arxiv_ids?: string[]; force?: boolean }): Promise<AgentIngestResult>
+  corpus(): Promise<AgentCorpusResult>
 }
 
 export interface AgentClientOptions {
   baseUrl: string
   askTimeoutMs?: number
   ingestTimeoutMs?: number
+  corpusTimeoutMs?: number
 }
 
 // Generous defaults: /ask runs a local Ollama generation, /ingest downloads
-// and embeds whole papers — both are minutes-scale on first run.
+// and embeds whole papers — both are minutes-scale on first run. /corpus is
+// a handful of small arXiv Atom fetches plus a Qdrant scroll, so it gets a
+// much shorter timeout, similar to /ask.
 const DEFAULT_ASK_TIMEOUT_MS = 120_000
 const DEFAULT_INGEST_TIMEOUT_MS = 600_000
+const DEFAULT_CORPUS_TIMEOUT_MS = 30_000
 
 export function createAgentClient(options: AgentClientOptions): AgentClient {
   const baseUrl = options.baseUrl.replace(/\/$/, "")
   const askTimeoutMs = options.askTimeoutMs ?? DEFAULT_ASK_TIMEOUT_MS
   const ingestTimeoutMs = options.ingestTimeoutMs ?? DEFAULT_INGEST_TIMEOUT_MS
+  const corpusTimeoutMs = options.corpusTimeoutMs ?? DEFAULT_CORPUS_TIMEOUT_MS
 
-  // POST `body` to the agent at `path`, mapping every failure mode to
-  // AgentServiceError so callers have a single catch target.
-  async function post<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+  // Send one request to the agent at `path`, mapping every failure mode to
+  // AgentServiceError so callers have a single catch target. Shared by
+  // post() and get() below — only the HTTP method and body differ.
+  async function send<T>(
+    path: string,
+    init: { method: "GET" | "POST"; body?: unknown },
+    timeoutMs: number,
+  ): Promise<T> {
     let response: Response
     try {
-      response = await fetch(`${baseUrl}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+      const requestInit: RequestInit = {
+        method: init.method,
         signal: AbortSignal.timeout(timeoutMs),
-      })
+      }
+      if (init.body !== undefined) {
+        requestInit.headers = { "Content-Type": "application/json" }
+        requestInit.body = JSON.stringify(init.body)
+      }
+      response = await fetch(`${baseUrl}${path}`, requestInit)
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       throw new AgentServiceError(
@@ -107,12 +137,25 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
     return (await response.json()) as T
   }
 
+  // POST `body` to the agent at `path`.
+  function post<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+    return send<T>(path, { method: "POST", body }, timeoutMs)
+  }
+
+  // GET the agent at `path` — no body to send.
+  function get<T>(path: string, timeoutMs: number): Promise<T> {
+    return send<T>(path, { method: "GET" }, timeoutMs)
+  }
+
   return {
     ask(request) {
       return post<AgentAskResult>("/ask", request, askTimeoutMs)
     },
     ingest(request) {
       return post<AgentIngestResult>("/ingest", request, ingestTimeoutMs)
+    },
+    corpus() {
+      return get<AgentCorpusResult>("/corpus", corpusTimeoutMs)
     },
   }
 }

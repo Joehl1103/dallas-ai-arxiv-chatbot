@@ -96,4 +96,71 @@ describe("createAgentClient", () => {
     expect((error as AgentServiceError).status).toBeUndefined()
     expect((error as AgentServiceError).message).toMatch(/unreachable/)
   })
+
+  describe("corpus", () => {
+    test("GETs <baseUrl>/corpus and returns the parsed result", async () => {
+      const corpusResult = {
+        papers: [
+          {
+            arxiv_id: "2004.04906",
+            title: "Dense Passage Retrieval",
+            abstract: "abstract text",
+            authors: ["Vladimir Karpukhin"],
+            published: "2020-04-10T17:59:15Z",
+            indexed: true,
+          },
+        ],
+      }
+      const fetchMock = fetchStub(() => jsonResponse(corpusResult))
+      vi.stubGlobal("fetch", fetchMock)
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000" })
+      const result = await client.corpus()
+
+      expect(result).toEqual(corpusResult)
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(url).toBe("http://agent:8000/corpus")
+      expect(init.method).toBe("GET")
+    })
+
+    test("a trailing slash on baseUrl does not produce a double slash", async () => {
+      const fetchMock = fetchStub(() => jsonResponse({ papers: [] }))
+      vi.stubGlobal("fetch", fetchMock)
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000/" })
+      await client.corpus()
+
+      expect(fetchMock.mock.calls[0][0]).toBe("http://agent:8000/corpus")
+    })
+
+    test("a non-2xx response throws AgentServiceError carrying the status and detail", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => jsonResponse({ detail: "arxiv unreachable" }, 500)),
+      )
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000" })
+      const error = await client.corpus().catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentServiceError)
+      expect((error as AgentServiceError).status).toBe(500)
+      expect((error as AgentServiceError).message).toMatch(/arxiv unreachable/)
+    })
+
+    test("a fetch rejection throws AgentServiceError with no status", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          throw new TypeError("fetch failed")
+        }),
+      )
+
+      const client = createAgentClient({ baseUrl: "http://agent:8000" })
+      const error = await client.corpus().catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(AgentServiceError)
+      expect((error as AgentServiceError).status).toBeUndefined()
+      expect((error as AgentServiceError).message).toMatch(/unreachable/)
+    })
+  })
 })

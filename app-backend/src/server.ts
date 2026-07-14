@@ -160,5 +160,24 @@ export function createApp(deps: AppDeps): Express {
     }
   });
 
+  // Corpus endpoint: thin proxy to the agent's GET /corpus. Returns the
+  // seed-corpus-union-indexed rows the sidebar and ingest page render. A
+  // read endpoint, so agent failures don't get the "ingest first" hint —
+  // that hint only makes sense for /api/chat, where an empty vector store
+  // is the most likely cause.
+  app.get("/api/corpus", async function handleCorpus(_request, response) {
+    try {
+      const result = await agentClient.corpus();
+      response.json(result);
+    } catch (error) {
+      if (error instanceof AgentServiceError) {
+        sendAgentError(response, error, false);
+        return;
+      }
+      sendUnexpectedError(response, "corpus handler", error);
+      return;
+    }
+  });
+
   return app;
 }
