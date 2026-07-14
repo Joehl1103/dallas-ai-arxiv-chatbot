@@ -4,14 +4,14 @@
 // exchange-store.ts. See
 // docs/superpowers/specs/2026-07-07-postgres-schema-design.md for the
 // entity overview and the "Data flow" section this file implements.
-import type { PrismaClient, Prisma } from "@prisma/client"
-import type { Exchange, ExchangeStore } from "./exchange-store"
-import type { AgentSourceCitation } from "./agent-client"
+import type { PrismaClient, Prisma } from "@prisma/client";
+import type { Exchange, ExchangeStore } from "./exchange-store";
+import type { AgentSourceCitation } from "./agent-client";
 
 // Postgres session titles are sourced from the user's query, but we cap
 // the length so a long question doesn't produce an unreadable title in a
 // future session list UI.
-const SESSION_TITLE_MAX_LENGTH = 60
+const SESSION_TITLE_MAX_LENGTH = 60;
 
 // The subset of PrismaClient methods this store calls, expressed as a type
 // so both the real PrismaClient and Prisma's interactive-transaction
@@ -19,7 +19,10 @@ const SESSION_TITLE_MAX_LENGTH = 60
 // it. Prisma's own type for that callback argument is
 // `Omit<PrismaClient, ITXClientDenyList>`, which is exactly what gets
 // passed to the functions below.
-type PrismaTransactionClient = Omit<PrismaClient, "$transaction" | "$connect" | "$disconnect" | "$on" | "$use" | "$extends">
+type PrismaTransactionClient = Omit<
+  PrismaClient,
+  "$transaction" | "$connect" | "$disconnect" | "$on" | "$use" | "$extends"
+>;
 
 // Prisma's generated row shapes for the two queries get/list run: an
 // exchange with its citations (each including its paper) and its session
@@ -27,16 +30,16 @@ type PrismaTransactionClient = Omit<PrismaClient, "$transaction" | "$connect" | 
 // signature readable instead of inlining the include shape twice.
 type ExchangeWithRelations = Prisma.ExchangeGetPayload<{
   include: {
-    citations: { include: { paper: true } }
-    session: { include: { user: true } }
-  }
-}>
+    citations: { include: { paper: true } };
+    session: { include: { user: true } };
+  };
+}>;
 
 // Truncates a query down to the session-title length cap. Pulled out as
 // its own function so the 60-char rule has one home instead of being
 // repeated inline wherever a session gets created.
 function toSessionTitle(query: string): string {
-  return query.slice(0, SESSION_TITLE_MAX_LENGTH)
+  return query.slice(0, SESSION_TITLE_MAX_LENGTH);
 }
 
 // Finds the user row for `username`, creating it if this is their first
@@ -50,7 +53,7 @@ async function findOrCreateUser(tx: PrismaTransactionClient, username: string) {
     where: { username },
     update: {},
     create: { username },
-  })
+  });
 }
 
 // Creates a new session for this exchange. The frontend has no session
@@ -68,7 +71,7 @@ async function createSessionForExchange(
       userId,
       title: toSessionTitle(query),
     },
-  })
+  });
 }
 
 // Upserts a papers row per cited source, keyed by arxiv_id. We upsert
@@ -80,7 +83,7 @@ async function upsertPapersForSources(
   tx: PrismaTransactionClient,
   sources: AgentSourceCitation[],
 ) {
-  const papers = []
+  const papers = [];
   for (const source of sources) {
     const paper = await tx.paper.upsert({
       where: { arxivId: source.arxiv_id },
@@ -90,10 +93,10 @@ async function upsertPapersForSources(
         title: source.title,
         sourceUrl: null,
       },
-    })
-    papers.push(paper)
+    });
+    papers.push(paper);
   }
-  return papers
+  return papers;
 }
 
 // Builds the citation rows to nest under exchange.create's `citations.create`.
@@ -103,10 +106,10 @@ function buildCitationCreateInputs(
   sources: AgentSourceCitation[],
   papers: { id: string }[],
 ) {
-  const citationInputs = []
+  const citationInputs = [];
   for (let index = 0; index < sources.length; index++) {
-    const source = sources[index]
-    const paper = papers[index]
+    const source = sources[index];
+    const paper = papers[index];
     citationInputs.push({
       citationNumber: source.n,
       score: source.score,
@@ -115,9 +118,9 @@ function buildCitationCreateInputs(
       chunkIndex: source.chunk_index,
       snippet: source.text,
       paperId: paper.id,
-    })
+    });
   }
-  return citationInputs
+  return citationInputs;
 }
 
 // Rebuilds the Exchange.sources array from an exchange's loaded citation
@@ -125,12 +128,14 @@ function buildCitationCreateInputs(
 // come back from the database in citation_number order, so we sort
 // explicitly — the [n] markers in the answer text depend on this order
 // matching what the user originally saw.
-function reconstructSources(exchange: ExchangeWithRelations): AgentSourceCitation[] {
+function reconstructSources(
+  exchange: ExchangeWithRelations,
+): AgentSourceCitation[] {
   const citationsByNumber = [...exchange.citations].sort(
     (a, b) => a.citationNumber - b.citationNumber,
-  )
+  );
 
-  const sources: AgentSourceCitation[] = []
+  const sources: AgentSourceCitation[] = [];
   for (const citation of citationsByNumber) {
     sources.push({
       n: citation.citationNumber,
@@ -141,9 +146,9 @@ function reconstructSources(exchange: ExchangeWithRelations): AgentSourceCitatio
       section: citation.section,
       chunk_index: citation.chunkIndex,
       text: citation.snippet,
-    })
+    });
   }
-  return sources
+  return sources;
 }
 
 // Converts a loaded exchange row (with its citations/paper/session/user
@@ -158,7 +163,7 @@ function reconstructExchange(exchange: ExchangeWithRelations): Exchange {
     sources: reconstructSources(exchange),
     user_id: exchange.session.user.username,
     created_at: exchange.createdAt.toISOString(),
-  }
+  };
 }
 
 // The include shape shared by get() and list() so an exchange's citations
@@ -167,7 +172,7 @@ function reconstructExchange(exchange: ExchangeWithRelations): Exchange {
 const EXCHANGE_WITH_RELATIONS_INCLUDE = {
   citations: { include: { paper: true } },
   session: { include: { user: true } },
-} satisfies Prisma.ExchangeInclude
+} satisfies Prisma.ExchangeInclude;
 
 // Builds an ExchangeStore backed by Postgres via Prisma. Behavior mirrors
 // the in-memory store's interface exactly (see exchange-store.ts) so
@@ -181,10 +186,14 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
       // created so far all roll back together, rather than leaving a
       // session with no exchange.
       const exchange = await prisma.$transaction(async (tx) => {
-        const user = await findOrCreateUser(tx, input.user_id)
-        const session = await createSessionForExchange(tx, user.id, input.query)
-        const papers = await upsertPapersForSources(tx, input.sources)
-        const citationInputs = buildCitationCreateInputs(input.sources, papers)
+        const user = await findOrCreateUser(tx, input.user_id);
+        const session = await createSessionForExchange(
+          tx,
+          user.id,
+          input.query,
+        );
+        const papers = await upsertPapersForSources(tx, input.sources);
+        const citationInputs = buildCitationCreateInputs(input.sources, papers);
 
         return tx.exchange.create({
           data: {
@@ -193,8 +202,8 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
             answer: input.answer,
             citations: { create: citationInputs },
           },
-        })
-      })
+        });
+      });
 
       // The transaction returns the bare exchange row (no citations/paper
       // relations loaded), but we already have the original sources array
@@ -206,32 +215,32 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
         sources: input.sources,
         user_id: input.user_id,
         created_at: exchange.createdAt.toISOString(),
-      }
+      };
     },
 
     async get(id) {
       const exchange = await prisma.exchange.findUnique({
         where: { id },
         include: EXCHANGE_WITH_RELATIONS_INCLUDE,
-      })
+      });
 
       if (exchange === null) {
-        return undefined
+        return undefined;
       }
-      return reconstructExchange(exchange)
+      return reconstructExchange(exchange);
     },
 
     async list() {
       const exchanges = await prisma.exchange.findMany({
         include: EXCHANGE_WITH_RELATIONS_INCLUDE,
         orderBy: { createdAt: "asc" },
-      })
+      });
 
-      const result = []
+      const result = [];
       for (const exchange of exchanges) {
-        result.push(reconstructExchange(exchange))
+        result.push(reconstructExchange(exchange));
       }
-      return result
+      return result;
     },
-  }
+  };
 }
