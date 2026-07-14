@@ -64,7 +64,7 @@ export default function AppNav() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex w-full items-center justify-between">
       <div ref={containerRef} className="relative">
         {/* Hamburger button: three stacked bars, matches the design's 34px square */}
         <button
