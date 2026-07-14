@@ -6,6 +6,7 @@
 // a centered card over a dimmed backdrop, closable via backdrop click or
 // the × button.
 
+import { useEffect } from "react";
 import type { Source } from "@/lib/types";
 
 export default function SourceDialog({
@@ -15,11 +16,28 @@ export default function SourceDialog({
   source: Source;
   onClose: () => void;
 }) {
+  // Close on Escape so keyboard users can dismiss the modal without reaching
+  // for the mouse — the backdrop click and × button already cover pointer
+  // users. Listener is attached once while the dialog is mounted.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   // The cosine-score badge only renders when the backend actually forwarded
   // a score — the current /api/chat contract strips it (see lib/types.ts),
   // so this degrades gracefully to "no badge" rather than showing a fake
   // number.
-  const hasScore = typeof source.score === "number";
+  // Capture the score in a typed local once, after the runtime check, so the
+  // JSX below reads a plain `number` instead of relying on a non-null
+  // assertion that could drift out of sync with the check.
+  const score = typeof source.score === "number" ? source.score : undefined;
+  const hasScore = score !== undefined;
 
   return (
     <div
@@ -66,7 +84,7 @@ export default function SourceDialog({
             </span>
             {hasScore && (
               <span className="rounded-md bg-accent px-2 py-0.5 text-[11px] text-foreground">
-                cosine {source.score!.toFixed(2)}
+                cosine {score.toFixed(2)}
               </span>
             )}
           </div>

@@ -35,7 +35,9 @@ export default function TypingIndicator() {
   return (
     <span
       role="status"
-      aria-label="Assistant is thinking"
+      // No static aria-label: the visible label text (which cycles from the
+      // retrieval phase to the synthesis phase) serves as the accessible name,
+      // so role="status" announces each phase transition to screen readers.
       className="flex items-center gap-2"
     >
       {/* Spinner: a single rotating ring, matches the design's border spinner */}

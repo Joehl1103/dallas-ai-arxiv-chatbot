@@ -32,7 +32,7 @@ export default function ChatPage() {
         <ReferenceSidebar />
 
         <div className="flex flex-1 min-w-0 flex-col">
-          {/* Message thread: centered column, max-width 720px */}
+          {/* Message thread: centered column, max-width 640px */}
           <div className="flex flex-1 flex-col overflow-y-auto">
             <div
               className="mx-auto w-full flex flex-col flex-1"

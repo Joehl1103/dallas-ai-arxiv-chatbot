@@ -51,7 +51,7 @@ with a "soon" pill since #54 — became a live entry routing to `/`.
 ## "ArXiv RAG Chat Minimal" design import: hamburger nav, source dialog, reference sidebar, ingest dropzone (issue #54)
 
 **Decision:** Ported the visual language and interactions from a Claude
-Design mockup (`design-import/ArXiv RAG Chat Minimal.dc.html`) onto the
+Design mockup (`docs/reference/arxiv-rag-chat-minimal.dc.html`) onto the
 existing chat + ingest pages, rather than rebuilding either page from
 scratch. Concretely: the always-visible Chat/Ingest nav links became a
 hamburger menu with an active-route indicator; source citations became

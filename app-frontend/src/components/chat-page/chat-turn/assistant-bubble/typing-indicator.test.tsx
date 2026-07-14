@@ -19,12 +19,15 @@ describe("TypingIndicator", () => {
     vi.useRealTimers();
   });
 
-  it("is an accessible status region announcing the wait", () => {
+  it("is an accessible status region whose name is the visible phase label", () => {
     render(<TypingIndicator />);
 
-    expect(
-      screen.getByRole("status", { name: /assistant is thinking/i }),
-    ).toBeInTheDocument();
+    // No static aria-label: the visible label text is the region's accessible
+    // name, so screen readers announce each phase transition rather than a
+    // fixed "thinking" string. The status region exists and contains the
+    // current phase label.
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/retrieval agent.*searching qdrant/i);
   });
 
   it("starts on the retrieval-agent label", () => {

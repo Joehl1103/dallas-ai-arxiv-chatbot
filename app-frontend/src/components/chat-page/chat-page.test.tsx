@@ -106,10 +106,10 @@ describe("ChatPage", () => {
 
     render(<ChatPage />, { wrapper: MemoryRouter });
 
-    // The indicator is a status region so screen readers announce the wait.
-    expect(
-      screen.getByRole("status", { name: /assistant is thinking/i }),
-    ).toBeInTheDocument();
+    // The indicator is a status region so screen readers announce the wait;
+    // its name comes from the visible phase label (no static aria-label).
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/retrieval agent.*searching qdrant/i);
   });
 
   it("hides the typing indicator once the assistant message is done", () => {
