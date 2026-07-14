@@ -1,0 +1,107 @@
+{
+  "issues": [
+    {
+      "number": 12,
+      "title": "Show source citations under each chat answer",
+      "body": "## Summary\nRender the source list returned by /api/chat under each assistant message.\n\n## Acceptance Criteria\n- [ ] Sources render as a list\n- [ ] Each source links to arxiv.org\n",
+      "labels": ["enhancement", "frontend"],
+      "updatedAt": "2026-06-01T10:00:00Z",
+      "linked_prs": [],
+      "commits": [],
+      "flags": {
+        "merged_pr_open": false,
+        "stale_days": 43,
+        "is_placeholder": false
+      }
+    },
+    {
+      "number": 15,
+      "title": "Display citation sources in the chat UI",
+      "body": "## Summary\nWe need to show the arxiv sources under each answer in the chat window, similar to how citations work in other RAG demos.\n\n## Acceptance Criteria\n- [ ] Sources visible per message\n",
+      "labels": ["enhancement"],
+      "updatedAt": "2026-06-03T10:00:00Z",
+      "linked_prs": [],
+      "commits": [],
+      "flags": {
+        "merged_pr_open": false,
+        "stale_days": 41,
+        "is_placeholder": false
+      }
+    },
+    {
+      "number": 20,
+      "title": "Add dark mode toggle to the chat UI",
+      "body": "## Summary\nAdd a toggle so users can switch between light and dark theme.\n\n## Acceptance Criteria\n- [ ] Toggle button in header\n- [ ] Preference persists across reload\n",
+      "labels": ["enhancement", "frontend"],
+      "updatedAt": "2026-05-01T10:00:00Z",
+      "linked_prs": [],
+      "commits": [
+        {"sha": "1e1e002f", "subject": "feat(frontend)(#20): dark/light mode toggle"}
+      ],
+      "flags": {
+        "merged_pr_open": false,
+        "stale_days": 74,
+        "is_placeholder": false
+      }
+    },
+    {
+      "number": 30,
+      "title": "Add a health check endpoint to the backend",
+      "body": "## Summary\nAdd GET /health that returns 200 for uptime monitoring.\n\n## Acceptance Criteria\n- [ ] GET /health returns 200\n",
+      "labels": ["backend"],
+      "updatedAt": "2026-04-15T10:00:00Z",
+      "linked_prs": [
+        {"number": 31, "merged": true, "state": "MERGED"}
+      ],
+      "commits": [
+        {"sha": "a1b2c3d", "subject": "feat(backend)(#30): add /health endpoint"}
+      ],
+      "flags": {
+        "merged_pr_open": true,
+        "stale_days": 90,
+        "is_placeholder": false
+      }
+    },
+    {
+      "number": 40,
+      "title": "[Placeholder] look into caching",
+      "body": "",
+      "labels": [],
+      "updatedAt": "2026-03-01T10:00:00Z",
+      "linked_prs": [],
+      "commits": [],
+      "flags": {
+        "merged_pr_open": false,
+        "stale_days": 135,
+        "is_placeholder": true
+      }
+    },
+    {
+      "number": 50,
+      "title": "Investigate slow ingestion for large PDFs",
+      "body": "Ingestion seems slow for large PDFs, should profile it sometime.",
+      "labels": [],
+      "updatedAt": "2026-01-01T10:00:00Z",
+      "linked_prs": [],
+      "commits": [],
+      "flags": {
+        "merged_pr_open": false,
+        "stale_days": 194,
+        "is_placeholder": true
+      }
+    }
+  ],
+  "repo_snapshot": {
+    "recent_commit_subjects": [
+      "feat(frontend)(#20): dark/light mode toggle",
+      "feat(backend)(#30): add /health endpoint",
+      "feat(frontend)(#54): implement ArXiv RAG Chat Minimal design",
+      "feat(ci): add Nous Research fallback code review"
+    ],
+    "recently_changed_files": [
+      "app-frontend/src/components/chat-page/index.tsx",
+      "app-backend/src/routes/health.ts",
+      "app-backend/src/server.ts"
+    ]
+  }
+}

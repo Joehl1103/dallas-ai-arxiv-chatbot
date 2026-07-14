@@ -160,3 +160,22 @@ def format_issue_links(issue_numbers):
     for issue_number in issue_numbers:
         links.append(format_issue_link(issue_number))
     return " ".join(links)
+
+
+def main():
+    """Entry point: read judge.py's findings.json and write report.md for
+    publish.py to post.
+    """
+    import json
+
+    with open("findings.json") as findings_file:
+        findings = json.load(findings_file)
+
+    report_body = render_report(findings)
+
+    with open("report.md", "w") as report_file:
+        report_file.write(report_body)
+
+
+if __name__ == "__main__":
+    main()
