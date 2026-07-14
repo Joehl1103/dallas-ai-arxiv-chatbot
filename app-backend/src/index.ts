@@ -62,6 +62,12 @@ async function shutdown() {
     server.close(function onClosed() {
       resolve();
     });
+    // server.close() stops accepting new connections but waits for existing
+    // keep-alive connections (the default for browsers and Node's HTTP
+    // agent) to close on their own — which they may never do, hanging the
+    // process until Docker SIGKILLs it. Force idle sockets shut so close()
+    // actually completes and we reach process.exit() below.
+    server.closeAllConnections();
   });
 
   if (prisma !== undefined) {

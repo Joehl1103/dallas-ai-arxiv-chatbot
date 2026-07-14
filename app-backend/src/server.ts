@@ -29,6 +29,20 @@ function sendAgentError(
   response.status(502).json(body);
 }
 
+// Handle an error that isn't an AgentServiceError — a bug or an unexpected
+// runtime failure. Log it server-side and return a generic JSON 500, so API
+// clients still get the JSON ErrorResponse shape rather than the HTML page
+// Express's default error handler would produce.
+function sendUnexpectedError(
+  response: Response,
+  context: string,
+  error: unknown,
+) {
+  console.error(`Unexpected error in ${context}:`, error);
+  const body: ErrorResponse = { error: "Internal server error" };
+  response.status(500).json(body);
+}
+
 // Builds the Express app without starting a listener, so tests can drive it
 // directly via supertest and index.ts can own the actual listen() call.
 export function createApp(deps: AppDeps): Express {
@@ -68,7 +82,8 @@ export function createApp(deps: AppDeps): Express {
         sendAgentError(response, error, true);
         return;
       }
-      throw error;
+      sendUnexpectedError(response, "chat handler", error);
+      return;
     }
 
     let exchange;
@@ -140,7 +155,8 @@ export function createApp(deps: AppDeps): Express {
         sendAgentError(response, error, false);
         return;
       }
-      throw error;
+      sendUnexpectedError(response, "ingest handler", error);
+      return;
     }
   });
 

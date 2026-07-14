@@ -191,10 +191,16 @@ const EXCHANGE_WITH_RELATIONS_INCLUDE = {
 export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
   return {
     async create(input) {
+      // Drop citations with a missing/blank arxiv_id before persisting, so a
+      // malformed agent response can't abort the transaction on a Prisma
+      // upsert. Computed outside the transaction so the return below can
+      // report exactly what was written, not the caller's raw input.
+      const validSources = input.sources.filter(hasValidArxivId);
+
       // Everything below runs in one transaction: if any step fails (e.g.
-      // a paper upsert), the user/session/papers/exchange/citations
-      // created so far all roll back together, rather than leaving a
-      // session with no exchange.
+      // the DB connection drops mid-write), the user/session/papers/exchange/
+      // citations created so far all roll back together, rather than leaving
+      // a session with no exchange.
       const exchange = await prisma.$transaction(async (tx) => {
         const user = await findOrCreateUser(tx, input.user_id);
         const session = await createSessionForExchange(
@@ -202,7 +208,6 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
           user.id,
           input.query,
         );
-        const validSources = input.sources.filter(hasValidArxivId);
         const papers = await upsertPapersForSources(tx, validSources);
         const citationInputs = buildCitationCreateInputs(validSources, papers);
 
@@ -217,13 +222,14 @@ export function createPrismaExchangeStore(prisma: PrismaClient): ExchangeStore {
       });
 
       // The transaction returns the bare exchange row (no citations/paper
-      // relations loaded), but we already have the original sources array
-      // the caller passed in — no need to re-query for it.
+      // relations loaded). We return validSources — the citations actually
+      // persisted — so the returned Exchange matches what a later get() of
+      // the same id will report, no re-query needed.
       return {
         id: exchange.id,
         query: exchange.query,
         answer: exchange.answer,
-        sources: input.sources,
+        sources: validSources,
         user_id: input.user_id,
         created_at: exchange.createdAt.toISOString(),
       };

@@ -218,6 +218,24 @@ describe("backend routes", () => {
       expect(response.body).toEqual({ error: "Failed to save chat exchange" });
     });
 
+    test("returns a JSON 500 (not HTML) when the agent client throws an unexpected error", async () => {
+      const { app } = buildApp({
+        async ask() {
+          // A non-AgentServiceError — a bug or unexpected runtime failure.
+          throw new Error("boom");
+        },
+      });
+      const response = await request(app)
+        .post("/api/chat")
+        .send({ query: "hi" });
+
+      expect(response.status).toBe(500);
+      // Must stay in the JSON ErrorResponse shape, not fall through to
+      // Express's default HTML error page.
+      expect(response.headers["content-type"]).toMatch(/application\/json/);
+      expect(response.body).toEqual({ error: "Internal server error" });
+    });
+
     test("sends a CORS header so a cross-origin browser can read it", async () => {
       const { app } = buildApp();
       const response = await request(app)

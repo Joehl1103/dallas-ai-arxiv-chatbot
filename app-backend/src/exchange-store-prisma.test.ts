@@ -334,7 +334,7 @@ describe("createPrismaExchangeStore", () => {
 
       const malformedSource = { ...SOURCES[1], arxiv_id: "" };
       const store = createPrismaExchangeStore(prisma as never);
-      await store.create({
+      const result = await store.create({
         ...CREATE_INPUT,
         sources: [SOURCES[0], malformedSource],
       });
@@ -350,6 +350,9 @@ describe("createPrismaExchangeStore", () => {
         prisma.exchange.create.mock.calls[0][0].data.citations.create;
       expect(citationsCreated).toHaveLength(1);
       expect(citationsCreated[0].citationNumber).toBe(SOURCES[0].n);
+      // The returned sources must reflect only what was persisted, so a later
+      // get() of this exchange reports the same citations — not the dropped one.
+      expect(result.sources).toEqual([SOURCES[0]]);
     });
   });
 
