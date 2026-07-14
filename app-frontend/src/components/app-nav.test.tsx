@@ -11,21 +11,36 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { ThemeProvider } from "@/theme";
 import AppNav from "./app-nav";
+import type { ReactNode } from "react";
 
 afterEach(() => {
   cleanup();
 });
 
+// AppNav renders ThemeToggle alongside the hamburger menu, so every render
+// needs both router context (MemoryRouter) and theme context (ThemeProvider).
+function renderAppNav(initialEntries?: string[]) {
+  function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <MemoryRouter initialEntries={initialEntries}>
+        <ThemeProvider>{children}</ThemeProvider>
+      </MemoryRouter>
+    );
+  }
+  return Wrapper;
+}
+
 describe("AppNav", () => {
   it("does not show the menu until the hamburger button is clicked", () => {
-    render(<AppNav />, { wrapper: MemoryRouter });
+    render(<AppNav />, { wrapper: renderAppNav() });
 
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   });
 
   it("opens the menu with Home, Chat, and Papers items", async () => {
-    render(<AppNav />, { wrapper: MemoryRouter });
+    render(<AppNav />, { wrapper: renderAppNav() });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
 
@@ -37,11 +52,7 @@ describe("AppNav", () => {
   });
 
   it("marks the Home item active on the home route", async () => {
-    render(
-      <MemoryRouter initialEntries={["/"]}>
-        <AppNav />
-      </MemoryRouter>,
-    );
+    render(<AppNav />, { wrapper: renderAppNav(["/"]) });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
 
@@ -55,11 +66,7 @@ describe("AppNav", () => {
   });
 
   it("marks the Chat item active on the chat route", async () => {
-    render(
-      <MemoryRouter initialEntries={["/chat"]}>
-        <AppNav />
-      </MemoryRouter>,
-    );
+    render(<AppNav />, { wrapper: renderAppNav(["/chat"]) });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
 
@@ -73,11 +80,7 @@ describe("AppNav", () => {
   });
 
   it("navigates to / when Home is clicked and closes the menu", async () => {
-    render(
-      <MemoryRouter initialEntries={["/chat"]}>
-        <AppNav />
-      </MemoryRouter>,
-    );
+    render(<AppNav />, { wrapper: renderAppNav(["/chat"]) });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
     await userEvent.click(screen.getByRole("menuitem", { name: /home/i }));
@@ -87,11 +90,7 @@ describe("AppNav", () => {
   });
 
   it("navigates to /ingest when Papers is clicked and closes the menu", async () => {
-    render(
-      <MemoryRouter initialEntries={["/"]}>
-        <AppNav />
-      </MemoryRouter>,
-    );
+    render(<AppNav />, { wrapper: renderAppNav(["/"]) });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
     await userEvent.click(screen.getByRole("menuitem", { name: /papers/i }));
@@ -106,7 +105,7 @@ describe("AppNav", () => {
         <AppNav />
         <button>outside</button>
       </div>,
-      { wrapper: MemoryRouter },
+      { wrapper: renderAppNav() },
     );
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));

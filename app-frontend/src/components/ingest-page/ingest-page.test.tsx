@@ -85,7 +85,7 @@ describe("IngestPage", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await user.click(screen.getByRole("button", { name: /ingest papers/i }));
 
     // The toast appears immediately on success...
@@ -103,7 +103,7 @@ describe("IngestPage", () => {
   it("marks indexed papers as 'ingested' and skipped ones as 'already indexed'", async () => {
     vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
 
-    render(<IngestPage />, { wrapper: MemoryRouter });
+    render(<IngestPage />, { wrapper: AllProviders });
     await userEvent.click(
       screen.getByRole("button", { name: /ingest papers/i }),
     );
