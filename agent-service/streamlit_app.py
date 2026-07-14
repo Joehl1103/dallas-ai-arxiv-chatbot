@@ -8,13 +8,8 @@ from pathlib import Path
 import requests
 import streamlit as st
 
-DEFAULT_ARXIV_IDS = [
-    "2004.04906",
-    "2002.08909",
-    "2005.11401",
-    "2007.01282",
-    "2310.11511",
-]
+from app.settings import DEFAULT_ARXIV_IDS
+
 AGENT_SERVICE_ROOT = Path(__file__).resolve().parent
 EVAL_SHEET_PATH = AGENT_SERVICE_ROOT / "eval_data" / "dpr_ab_evaluation_sheet.csv"
 GOLD_HINTS_PATH = AGENT_SERVICE_ROOT / "eval_data" / "dpr_gold_hints.csv"
