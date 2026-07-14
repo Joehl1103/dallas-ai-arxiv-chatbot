@@ -1,6 +1,6 @@
 // frontend/src/components/ingest-page/ingest-page.test.tsx
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import IngestPage, { HARDCODED_ARXIV_IDS } from "./index";
@@ -82,22 +82,28 @@ describe("IngestPage", () => {
 
   it("shows a success toast that auto-dismisses after ingest completes", async () => {
     vi.spyOn(api, "ingestApi").mockResolvedValue(sampleResponse);
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // shouldAdvanceTime lets real time (and thus the mocked-promise
+    // microtasks) keep progressing while we still control the clock, so the
+    // click/toast flow resolves without deadlocking.
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(<IngestPage />, { wrapper: AllProviders });
     await user.click(screen.getByRole("button", { name: /ingest papers/i }));
 
-    // The toast appears immediately on success...
-    expect(
-      await screen.findByText("Ingested 5 papers"),
-    ).toBeInTheDocument();
+    // The toast appears once the ingest promise resolves...
+    expect(await screen.findByText("Ingested 5 papers")).toBeInTheDocument();
 
-    // ...and disappears again once the auto-dismiss delay elapses.
+    // ...and disappears again once the auto-dismiss delay elapses. Advance
+    // past the 2200ms delay (not exactly onto it): landing exactly on the
+    // boundary let the assertion race the dismiss callback, which is what
+    // made this test flake in CI.
     act(() => {
-      vi.advanceTimersByTime(2200);
+      vi.advanceTimersByTime(3000);
     });
-    expect(screen.queryByText("Ingested 5 papers")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("Ingested 5 papers")).not.toBeInTheDocument();
+    });
   });
 
   it("marks indexed papers as 'ingested' and skipped ones as 'already indexed'", async () => {
