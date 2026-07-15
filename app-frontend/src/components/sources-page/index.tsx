@@ -22,10 +22,7 @@ export default function SourcesPage() {
       <SourcesHeader />
 
       <div className="flex flex-1 flex-col overflow-y-auto">
-        <div
-          className="mx-auto flex w-full flex-col gap-3"
-          style={{ maxWidth: "640px", padding: "20px" }}
-        >
+        <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 p-5">
           <SourceList papers={CORPUS_PAPERS} />
         </div>
       </div>

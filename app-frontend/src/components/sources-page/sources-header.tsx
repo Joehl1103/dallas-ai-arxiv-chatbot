@@ -1,4 +1,4 @@
-﻿// sources-page/sources-header.tsx
+// sources-page/sources-header.tsx
 
 import AppNav from "@/components/app-nav";
 

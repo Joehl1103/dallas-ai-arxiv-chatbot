@@ -27,8 +27,12 @@ describe("SourcesPage", () => {
   it("links out to arXiv and ar5iv for each paper", () => {
     render(<SourcesPage />, { wrapper: AllProviders });
 
-    const arxivLinks = screen.getAllByRole("link", { name: "arXiv" });
-    const ar5ivLinks = screen.getAllByRole("link", { name: "ar5iv" });
+    const arxivLinks = screen.getAllByRole("link", {
+      name: /^View .+ on arXiv$/,
+    });
+    const ar5ivLinks = screen.getAllByRole("link", {
+      name: /^View .+ on ar5iv$/,
+    });
     expect(arxivLinks.length).toBe(CORPUS_PAPERS.length);
     expect(ar5ivLinks.length).toBe(CORPUS_PAPERS.length);
 

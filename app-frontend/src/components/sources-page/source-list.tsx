@@ -1,4 +1,4 @@
-﻿// sources-page/source-list.tsx
+// sources-page/source-list.tsx
 
 import type { CorpusPaper } from "@/lib/arxiv-ids";
 
@@ -30,10 +30,7 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
               <p className="truncate text-sm font-medium">
                 {paper.title}
               </p>
-              <p
-                className="truncate text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
+              <p className="truncate text-xs font-mono text-muted-foreground">
                 arXiv:{paper.arxivId}
               </p>
             </div>
@@ -42,8 +39,9 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
               <a
                 href={`https://arxiv.org/abs/${paper.arxivId}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="rounded-md border border-border bg-accent px-2 py-1 text-muted-foreground hover:text-foreground"
+                aria-label={`View ${paper.title} on arXiv`}
               >
                 arXiv
               </a>
@@ -51,8 +49,9 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
               <a
                 href={`https://ar5iv.org/abs/${paper.arxivId}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="rounded-md border border-border bg-accent px-2 py-1 text-muted-foreground hover:text-foreground"
+                aria-label={`View ${paper.title} on ar5iv`}
               >
                 ar5iv
               </a>
