@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import App from "./App";
 import * as useChatModule from "@/hooks/use-chat";
+import * as api from "@/lib/api";
 import { ThemeProvider } from "@/theme";
 
 // App's header renders ThemeToggle, so the route table tests need
@@ -31,6 +32,9 @@ describe("App routes", () => {
       sendMessage: vi.fn(),
       retryLast: vi.fn(),
     });
+    // Both the reference sidebar (chat) and the sources page consume
+    // useCorpus, which calls fetchCorpus; stub it so no network is involved.
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue({ papers: [] });
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -50,10 +54,22 @@ describe("App routes", () => {
     expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
   });
 
-  it("renders the sources page at /sources", () => {
+  it("renders the sources page at /sources", async () => {
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue({
+      papers: [
+        {
+          arxiv_id: "2004.04906",
+          title: "Dense Passage Retrieval for Open-Domain Question Answering",
+          abstract: "",
+          authors: [],
+          published: "",
+          indexed: true,
+        },
+      ],
+    });
     renderAt("/sources");
     expect(
-      screen.getByText("Papers currently available in the corpus"),
+      await screen.findByText("Papers currently available in the corpus"),
     ).toBeInTheDocument();
   });
   it("redirects unknown paths to the home page", () => {

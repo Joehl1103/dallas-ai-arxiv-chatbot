@@ -1,6 +1,6 @@
 // sources-page/source-list.tsx
 
-import type { CorpusPaper } from "@/lib/arxiv-ids";
+import type { CorpusPaper } from "@/lib/types";
 
 /**
  * Read-only list of the papers currently in the corpus: title, arXiv id,
@@ -16,7 +16,7 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
       <ul className="flex flex-col gap-2">
         {papers.map((paper) => (
           <li
-            key={paper.arxivId}
+            key={paper.arxiv_id}
             className="flex items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3"
           >
             <div className="min-w-0 flex-1">
@@ -24,13 +24,13 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
                 {paper.title}
               </p>
               <p className="truncate text-xs font-mono text-muted-foreground">
-                arXiv:{paper.arxivId}
+                arXiv:{paper.arxiv_id}
               </p>
             </div>
 
             <div className="flex shrink-0 gap-2 text-xs">
               <a
-                href={`https://arxiv.org/abs/${paper.arxivId}`}
+                href={`https://arxiv.org/abs/${paper.arxiv_id}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md border border-border bg-accent px-2 py-1 text-muted-foreground hover:text-foreground"
@@ -40,7 +40,7 @@ export default function SourceList({ papers }: { papers: CorpusPaper[] }) {
               </a>
 
               <a
-                href={`https://ar5iv.org/abs/${paper.arxivId}`}
+                href={`https://ar5iv.org/abs/${paper.arxiv_id}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md border border-border bg-accent px-2 py-1 text-muted-foreground hover:text-foreground"
