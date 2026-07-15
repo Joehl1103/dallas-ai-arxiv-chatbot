@@ -32,7 +32,7 @@ export const FAKE_INGEST_RESULT = {
   total_sections: 8,
   total_chunks: 42,
   vector_size: 768,
-}
+};
 
 // A canned /corpus result, shaped like the agent's GET /corpus (issue #65):
 // the seed-corpus-union-indexed rows the sidebar and ingest page render.

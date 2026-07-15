@@ -12,6 +12,7 @@
 
 import { useState } from "react";
 import { useCorpus } from "@/hooks/use-corpus";
+import type { CorpusPaper } from "@/lib/types";
 
 export default function ReferenceSidebar() {
   const [expanded, setExpanded] = useState(true);
@@ -58,7 +59,13 @@ export default function ReferenceSidebar() {
             </p>
           )}
 
-          {!isLoading && !error && (
+          {!isLoading && !error && papers.length === 0 && (
+            <p className="px-2 py-2 text-[12px] text-muted-foreground">
+              No papers in the corpus yet.
+            </p>
+          )}
+
+          {!isLoading && !error && papers.length > 0 && (
             <ul className="flex flex-1 flex-col gap-0.5 overflow-auto">
               {papers.map((paper) => (
                 <PaperRow key={paper.arxiv_id} paper={paper} />
@@ -74,16 +81,7 @@ export default function ReferenceSidebar() {
 // One paper row: title, arXiv id, status dot, and a chevron toggle that
 // reveals the real abstract. Split out from the list so its own expand/
 // collapse state doesn't need to live on the parent.
-function PaperRow({
-  paper,
-}: {
-  paper: {
-    arxiv_id: string;
-    title: string;
-    abstract: string;
-    indexed: boolean;
-  };
-}) {
+function PaperRow({ paper }: { paper: CorpusPaper }) {
   const [abstractOpen, setAbstractOpen] = useState(false);
 
   function toggleAbstract() {
@@ -106,10 +104,7 @@ function PaperRow({
           <div className="text-[12.5px] font-medium leading-snug text-foreground/90">
             {paper.title}
           </div>
-          <div
-            className="mt-1 text-[10.5px] text-muted-foreground"
-            style={{ fontFamily: "var(--font-mono)" }}
-          >
+          <div className="mt-1 font-mono text-[10.5px] text-muted-foreground">
             arXiv:{paper.arxiv_id}
           </div>
         </div>

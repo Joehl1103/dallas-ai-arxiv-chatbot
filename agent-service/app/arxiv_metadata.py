@@ -28,7 +28,7 @@ from xml.etree.ElementTree import Element  # type-only: safe, not used to parse
 import requests
 from defusedxml import ElementTree
 
-ARXIV_API_URL = "http://export.arxiv.org/api/query"
+ARXIV_API_URL = "https://export.arxiv.org/api/query"
 ATOM_NAMESPACE = "{http://www.w3.org/2005/Atom}"
 REQUEST_TIMEOUT_SECONDS = 15
 
@@ -94,15 +94,15 @@ def _fetch_uncached(arxiv_ids: list[str]) -> dict[str, PaperMetadata]:
     flaky call to arXiv never turns into a 502 for GET /corpus.
     """
     id_list = ",".join(arxiv_ids)
-    session = requests.Session()
 
     try:
-        response = session.get(
-            ARXIV_API_URL,
-            params={"id_list": id_list},
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        )
-        response.raise_for_status()
+        with requests.Session() as session:
+            response = session.get(
+                ARXIV_API_URL,
+                params={"id_list": id_list},
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
     except requests.RequestException:
         return {}
 
@@ -162,7 +162,7 @@ def _extract_arxiv_id(entry: Element) -> str:
     if id_element is None or id_element.text is None:
         return ""
 
-    match = re.search(r"abs/([^v]+)", id_element.text.strip())
+    match = re.search(r"abs/(.+?)(?:v\d+)?$", id_element.text.strip())
     if not match:
         return ""
     return match.group(1)

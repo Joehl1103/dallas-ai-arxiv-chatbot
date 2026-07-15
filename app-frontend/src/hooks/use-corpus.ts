@@ -20,24 +20,31 @@ export function useCorpus() {
   // Run one fetch, updating loading/error/papers state from its outcome.
   // Wrapped in useCallback so it has a stable identity for the effect below
   // and so callers (a manual "retry" button) can call it directly.
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetchCorpus();
+      const response = await fetchCorpus(signal);
       setPapers(response.papers);
+      setIsLoading(false);
     } catch (caught) {
+      if (caught instanceof DOMException && caught.name === "AbortError") {
+        return;
+      }
       const asError =
         caught instanceof Error ? caught : new Error(String(caught));
       setError(asError);
-    } finally {
       setIsLoading(false);
     }
   }, []);
 
-  // Load once when the hook first mounts.
+  // Load once when the hook first mounts. Abort the in-flight request if
+  // the component unmounts before it completes, so we never call setState
+  // on an unmounted component.
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   return {

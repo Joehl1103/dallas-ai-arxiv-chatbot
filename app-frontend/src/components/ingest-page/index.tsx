@@ -28,16 +28,24 @@ type IngestStatus = "idle" | "loading" | "success" | "error";
  * toast.
  */
 export default function IngestPage() {
-  const { papers, isLoading: isCorpusLoading } = useCorpus();
+  const {
+    papers,
+    isLoading: isCorpusLoading,
+    error: corpusError,
+  } = useCorpus();
   const [status, setStatus] = useState<IngestStatus>("idle");
   const [result, setResult] = useState<IngestResponse | null>(null);
   const [showToast, setShowToast] = useState(false);
 
   async function runIngest() {
+    const arxivIds = papers.map((paper) => paper.arxiv_id);
+    if (arxivIds.length === 0) {
+      return;
+    }
+
     setStatus("loading");
     setResult(null);
     try {
-      const arxivIds = papers.map((paper) => paper.arxiv_id);
       const response = await ingestApi({ arxiv_ids: arxivIds });
       setResult(response);
       setStatus("success");
@@ -85,7 +93,12 @@ export default function IngestPage() {
           {isCorpusLoading && (
             <p className="text-xs text-muted-foreground">Loading papers…</p>
           )}
-          {!isCorpusLoading && (
+          {!isCorpusLoading && corpusError && (
+            <p className="text-xs text-destructive">
+              Couldn't load papers.
+            </p>
+          )}
+          {!isCorpusLoading && !corpusError && (
             <PaperList papers={papers} statusFor={statusFor} />
           )}
 

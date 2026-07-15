@@ -159,3 +159,95 @@ def test_fetch_metadata_empty_id_list_makes_no_request(monkeypatch):
 
     assert results == {}
     assert called["n"] == 0
+
+
+class TestParserEdgeCases:
+    """
+    The Atom parser degrades gracefully on malformed/partial entries rather
+    than raising — these tests exercise those defensive paths directly,
+    since the happy-path fixture only covers well-formed entries.
+    """
+
+    def test_entry_with_no_authors_yields_empty_author_list(self, monkeypatch):
+        """An entry with no <author> children parses with authors == []."""
+        xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>http://arxiv.org/abs/2004.04906v3</id>
+            <published>2020-04-10T17:59:15Z</published>
+            <title>Dense Passage Retrieval for Open-Domain Question Answering</title>
+            <summary>Open-domain question answering relies on retrieval.</summary>
+          </entry>
+        </feed>
+        """
+
+        def fake_get(self, url, params=None, timeout=None):
+            return FakeResponse(xml)
+
+        monkeypatch.setattr(arxiv_metadata.requests.Session, "get", fake_get)
+
+        results = arxiv_metadata.fetch_metadata(["2004.04906"])
+
+        assert results["2004.04906"].authors == []
+
+    def test_entry_with_empty_summary_yields_empty_abstract(self, monkeypatch):
+        """An entry with a self-closing/empty <summary> parses with abstract == ""."""
+        xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>http://arxiv.org/abs/2004.04906v3</id>
+            <published>2020-04-10T17:59:15Z</published>
+            <title>Dense Passage Retrieval for Open-Domain Question Answering</title>
+            <summary></summary>
+            <author><name>Vladimir Karpukhin</name></author>
+          </entry>
+        </feed>
+        """
+
+        def fake_get(self, url, params=None, timeout=None):
+            return FakeResponse(xml)
+
+        monkeypatch.setattr(arxiv_metadata.requests.Session, "get", fake_get)
+
+        results = arxiv_metadata.fetch_metadata(["2004.04906"])
+
+        assert results["2004.04906"].abstract == ""
+
+    def test_entry_with_unmatched_id_is_skipped(self, monkeypatch):
+        """
+        An entry whose <id> doesn't match the "abs/<id>" pattern (e.g. a
+        malformed or unexpected URL) is skipped entirely rather than raising
+        or appearing under an empty-string key.
+        """
+        xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>http://arxiv.org/not-an-abs-url</id>
+            <published>2020-04-10T17:59:15Z</published>
+            <title>Untitled</title>
+            <summary>Irrelevant.</summary>
+          </entry>
+        </feed>
+        """
+
+        def fake_get(self, url, params=None, timeout=None):
+            return FakeResponse(xml)
+
+        monkeypatch.setattr(arxiv_metadata.requests.Session, "get", fake_get)
+
+        results = arxiv_metadata.fetch_metadata(["2004.04906"])
+
+        assert results == {}
+
+    def test_feed_with_zero_entries_yields_empty_dict(self, monkeypatch):
+        """A well-formed feed with no <entry> elements at all parses to {}."""
+        xml = """<feed xmlns="http://www.w3.org/2005/Atom"></feed>"""
+
+        def fake_get(self, url, params=None, timeout=None):
+            return FakeResponse(xml)
+
+        monkeypatch.setattr(arxiv_metadata.requests.Session, "get", fake_get)
+
+        results = arxiv_metadata.fetch_metadata(["2004.04906"])
+
+        assert results == {}

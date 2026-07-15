@@ -99,12 +99,16 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
   ): Promise<T> {
     let response: Response
     try {
+      const headers: Record<string, string> = { Accept: "application/json" }
+      if (init.body !== undefined) {
+        headers["Content-Type"] = "application/json"
+      }
       const requestInit: RequestInit = {
         method: init.method,
+        headers,
         signal: AbortSignal.timeout(timeoutMs),
       }
       if (init.body !== undefined) {
-        requestInit.headers = { "Content-Type": "application/json" }
         requestInit.body = JSON.stringify(init.body)
       }
       response = await fetch(`${baseUrl}${path}`, requestInit)
