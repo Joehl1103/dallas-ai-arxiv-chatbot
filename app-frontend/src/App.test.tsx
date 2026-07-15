@@ -52,7 +52,9 @@ describe("App routes", () => {
 
   it("renders the sources page at /sources", () => {
     renderAt("/sources");
-    expect(screen.getByText("Sources")).toBeInTheDocument();
+    expect(
+      screen.getByText("Papers currently available in the corpus"),
+    ).toBeInTheDocument();
   });
   it("redirects unknown paths to the home page", () => {
     renderAt("/no-such-page");

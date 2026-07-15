@@ -42,10 +42,11 @@ describe("SourcesPage", () => {
     );
   });
 
-  it("shows the Sources title and subtitle", () => {
+  it("shows the arXiv chat header and the corpus availability label", () => {
     render(<SourcesPage />, { wrapper: AllProviders });
 
-    expect(screen.getByText("Sources")).toBeInTheDocument();
+    expect(screen.getByText("arXiv chat")).toBeInTheDocument();
+    expect(screen.getByText("retrieval-grounded reading")).toBeInTheDocument();
     expect(
       screen.getByText("Papers currently available in the corpus"),
     ).toBeInTheDocument();
