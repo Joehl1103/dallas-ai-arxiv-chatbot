@@ -49,11 +49,10 @@ describe("HomePage", () => {
     expect(startChatting).toHaveAttribute("href", "/chat");
   });
 
-  it("renders a 'Manage papers' link to the ingest route", () => {
+  it("renders a 'View sources' link to the sources route", () => {
     renderHomePage();
-
-    const managePapers = screen.getByRole("link", { name: /manage papers/i });
-    expect(managePapers).toHaveAttribute("href", "/ingest");
+    const viewSources = screen.getByRole("link", { name: /view sources/i });
+    expect(viewSources).toHaveAttribute("href", "/sources");
   });
 
   it("renders the tech-stack chips with real technology names, not placeholders", () => {
@@ -98,5 +97,15 @@ describe("HomePage", () => {
     expect(hvmehtaLink).toHaveAttribute("href", "https://github.com/hvmehta");
     expect(hvmehtaLink).toHaveAttribute("target", "_blank");
     expect(hvmehtaLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const siddhantLink = screen.getByRole("link", {
+      name: "siddhanttiwari19",
+    });
+    expect(siddhantLink).toHaveAttribute(
+      "href",
+      "https://github.com/siddhanttiwari19",
+    );
+    expect(siddhantLink).toHaveAttribute("target", "_blank");
+    expect(siddhantLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

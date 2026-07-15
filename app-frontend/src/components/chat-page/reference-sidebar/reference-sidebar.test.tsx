@@ -10,6 +10,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Routes, Route } from "react-router";
 import ReferenceSidebar from "./index";
 import * as api from "@/lib/api";
 import type { CorpusResponse } from "@/lib/types";
@@ -43,10 +44,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// ReferenceSidebar calls useNavigate, which requires a Router ancestor.
+function renderSidebar() {
+  return render(
+    <MemoryRouter initialEntries={["/chat"]}>
+      <Routes>
+        <Route path="/chat" element={<ReferenceSidebar />} />
+        <Route path="/sources" element={<div>Sources page</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe("ReferenceSidebar", () => {
   it("lists each corpus paper's title once loaded", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
 
     for (const paper of sampleCorpus.papers) {
       expect(await screen.findByText(paper.title)).toBeInTheDocument();
@@ -55,7 +68,7 @@ describe("ReferenceSidebar", () => {
 
   it("shows each paper's arXiv id", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
 
     for (const paper of sampleCorpus.papers) {
       expect(
@@ -66,14 +79,14 @@ describe("ReferenceSidebar", () => {
 
   it("is expanded by default", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
 
     expect(await screen.findByText(sampleCorpus.papers[0].title)).toBeVisible();
   });
 
   it("collapses when the toggle button is clicked", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
     await screen.findByText(sampleCorpus.papers[0].title);
 
     await userEvent.click(
@@ -87,7 +100,7 @@ describe("ReferenceSidebar", () => {
 
   it("expands again when the toggle is clicked a second time", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
     await screen.findByText(sampleCorpus.papers[0].title);
     const toggle = screen.getByRole("button", { name: /toggle papers/i });
 
@@ -99,7 +112,7 @@ describe("ReferenceSidebar", () => {
 
   it("shows a green status dot for an indexed paper and a grey one otherwise", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
     await screen.findByText(sampleCorpus.papers[0].title);
 
     const indexedDot = screen.getByTestId("status-dot-2004.04906");
@@ -110,7 +123,7 @@ describe("ReferenceSidebar", () => {
 
   it("reveals the real abstract when a row's chevron is clicked", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
     await screen.findByText(sampleCorpus.papers[0].title);
 
     // The abstract is not shown until the row is expanded.
@@ -131,7 +144,7 @@ describe("ReferenceSidebar", () => {
 
   it("shows a fallback message instead of an empty abstract when metadata is missing", async () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
-    render(<ReferenceSidebar />);
+    renderSidebar();
     await screen.findByText(sampleCorpus.papers[1].title);
 
     await userEvent.click(
@@ -147,17 +160,27 @@ describe("ReferenceSidebar", () => {
     vi.spyOn(api, "fetchCorpus").mockReturnValue(
       new Promise<CorpusResponse>(() => {}),
     );
-    render(<ReferenceSidebar />);
+    renderSidebar();
 
     expect(screen.getByText(/loading papers/i)).toBeInTheDocument();
   });
 
   it("shows an error state when the corpus fetch fails", async () => {
     vi.spyOn(api, "fetchCorpus").mockRejectedValue(new Error("boom"));
-    render(<ReferenceSidebar />);
+    renderSidebar();
 
     await waitFor(() => {
       expect(screen.getByText(/couldn't load papers/i)).toBeInTheDocument();
     });
+  });
+
+  it("navigates to the sources page when 'View sources' is clicked", async () => {
+    renderSidebar();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /view sources/i }),
+    );
+
+    expect(screen.getByText("Sources page")).toBeInTheDocument();
   });
 });

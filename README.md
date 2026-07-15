@@ -10,6 +10,9 @@ independent packages plus a repo-level integration suite:
 | `agent-service/`    | FastAPI RAG engine: ingestion, Qdrant retrieval, LLM answers (see its README) |
 | `test/integration/` | Cross-service tests that run the real backend over HTTP |
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for required Node version, dependency
+install conventions, and PR expectations.
+
 ## Running the app with Docker Compose (recommended)
 
 One command brings up all four services (frontend, backend, agent, postgres)
@@ -228,3 +231,9 @@ comments or pull requests.
 No Anthropic API key is required — the agent uses an open-source model
 backend. The `CLAUDE.md` file in the repo root provides project-specific
 context that the agent reads automatically.
+
+## Contributors
+
+- [Joehl1103](https://github.com/Joehl1103)
+- [hvmehta](https://github.com/hvmehta)
+- [siddhanttiwari19](https://github.com/siddhanttiwari19)

@@ -6,14 +6,14 @@
 import { Routes, Route, Navigate } from "react-router";
 import HomePage from "@/components/home-page";
 import ChatPage from "@/components/chat-page";
-import IngestPage from "@/components/ingest-page";
+import SourcesPage from "@/components/sources-page";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/chat" element={<ChatPage />} />
-      <Route path="/ingest" element={<IngestPage />} />
+      <Route path="/sources" element={<SourcesPage />} />
       {/* Unknown paths fall back to the home page. */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

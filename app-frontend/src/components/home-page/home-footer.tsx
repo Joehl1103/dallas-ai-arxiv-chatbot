@@ -14,6 +14,7 @@ import { Fragment } from "react";
 const CONTRIBUTORS = [
   { handle: "Joehl1103", label: "joehl1103" },
   { handle: "hvmehta", label: "hvmehta" },
+  { handle: "siddhanttiwari19", label: "siddhanttiwari19" },
 ];
 
 export default function HomeFooter() {
