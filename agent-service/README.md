@@ -37,6 +37,12 @@ pipeline directly. See `agentic_rag/README.md` for how that graph is put
 together. `POST /ask/sentence-window` is unchanged — it still calls the
 linear pipeline directly (Method B, for comparison against Method A).
 
+`POST /ingest` dual-indexes **Method A** (section chunks → `papers`) then
+**Method B** (sentence-window → `papers_sentence_window`) for the same
+arXiv IDs. First run is slower (~2–3× Method A alone) because Method B
+embeds many more sentences. Use `POST /ingest/sentence-window` only when
+you need to re-index Method B alone.
+
 ## 5) Test health endpoint
 
 Open:

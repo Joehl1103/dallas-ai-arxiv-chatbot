@@ -59,16 +59,51 @@ class IngestRequest(BaseModel):
     )
 
 
+def _merge_dual_ingest(
+    method_a: dict[str, object],
+    method_b: dict[str, object],
+) -> dict[str, object]:
+    """Combine Method A + Method B summaries into one backward-compatible envelope."""
+    requested = list(method_a.get("requested") or method_b.get("requested") or [])
+    indexed_a = set(method_a.get("indexed") or [])
+    indexed_b = set(method_b.get("indexed") or [])
+    skipped_a = set(method_a.get("skipped_already_indexed") or [])
+    skipped_b = set(method_b.get("skipped_already_indexed") or [])
+    return {
+        "strategy": "dual_ab",
+        "requested": requested,
+        # Newly indexed in either collection this run.
+        "indexed": sorted(indexed_a | indexed_b),
+        # Already present in both collections (nothing to do for either method).
+        "skipped_already_indexed": sorted(skipped_a & skipped_b),
+        "papers_loaded": max(
+            int(method_a.get("papers_loaded") or 0),
+            int(method_b.get("papers_loaded") or 0),
+        ),
+        # Top-level Method A fields kept for AgentIngestResult compatibility.
+        "total_sections": method_a.get("total_sections", 0),
+        "total_chunks": method_a.get("total_chunks", 0),
+        "vector_size": method_a.get("vector_size") or method_b.get("vector_size") or 0,
+        "method_a": method_a,
+        "method_b": method_b,
+    }
+
+
 @app.post("/ingest")
 def ingest(request: IngestRequest | None = None) -> dict[str, object]:
     """
-    Method A ingestion endpoint (idempotent: already-indexed papers are skipped).
+    Dual ingestion: Method A (section chunks) then Method B (sentence-window).
+
+    Idempotent per collection — already-indexed papers are skipped unless force=true.
+    First run is slower (~2–3× Method A alone) because B embeds many more sentences.
 
     Input body (optional):
         {"arxiv_ids": ["2004.04906", "2005.11401"], "force": false}
     Output:
-        {"requested": [...], "indexed": [...], "skipped_already_indexed": [...],
-         "papers_loaded": ..., "total_sections": ..., "total_chunks": ..., "vector_size": ...}
+        {"strategy": "dual_ab", "requested": [...], "indexed": [...],
+         "skipped_already_indexed": [...], "papers_loaded": ...,
+         "total_sections": ..., "total_chunks": ..., "vector_size": ...,
+         "method_a": {...}, "method_b": {...}}
     """
     arxiv_ids = DEFAULT_ARXIV_IDS
     force = False
@@ -76,7 +111,9 @@ def ingest(request: IngestRequest | None = None) -> dict[str, object]:
         if request.arxiv_ids:
             arxiv_ids = request.arxiv_ids
         force = request.force
-    return ingest_arxiv_ids(arxiv_ids, force=force)
+    method_a = ingest_arxiv_ids(arxiv_ids, force=force)
+    method_b = ingest_arxiv_ids_sentence_window(arxiv_ids, force=force)
+    return _merge_dual_ingest(method_a, method_b)
 
 
 class PaperRecord(BaseModel):

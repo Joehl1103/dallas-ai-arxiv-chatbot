@@ -23,6 +23,8 @@ export interface AgentAskResult {
 }
 
 // The agent's POST /ingest response body.
+// Since dual A+B ingest, top-level fields stay Method-A-compatible; nested
+// method_a / method_b carry per-strategy details when present.
 export interface AgentIngestResult {
   requested: string[]
   indexed: string[]
@@ -31,6 +33,9 @@ export interface AgentIngestResult {
   total_sections: number
   total_chunks: number
   vector_size: number
+  strategy?: string
+  method_a?: Record<string, unknown>
+  method_b?: Record<string, unknown>
 }
 
 // One row of the agent's GET /corpus response — arXiv metadata merged with

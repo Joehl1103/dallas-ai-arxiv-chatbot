@@ -12,22 +12,25 @@ Models today: embed `nomic-embed-text` · answer `qwen2.5:7b` · judge `llama3.1
 | Area | Status | Notes |
 |------|--------|--------|
 | Agentic `POST /ask` | **Built** | Deep Agent + tool `answer_corpus_question` → Naive RAG |
-| Dual ingest | **Built** (feature branch) | One `/ingest` fills `papers` + `papers_sentence_window` |
-| A/B + LLM-as-a-judge | **Built offline** | `compare_ask_paths.py --suite demo-ab` — not a chat path |
+| Demo deck (`docs/demo/`) | **In PR #80** | `demo-ab-unified.html` on `feat/dual-ingest-and-ab-demo` |
+| Dual ingest | **In PR #80** | `POST /ingest` fills `papers` + `papers_sentence_window` |
+| A/B + LLM-as-a-judge (demo suite) | **In PR #80** | Suite CSV + `compare_ask_paths --suite demo-ab` — offline only |
 | Summary store | **Built** | SQLite for `POST /summary` (DB read, not a “cache”) |
 | Corpus metadata | **Built** | In-memory reuse for `GET /corpus` |
-| Token streaming (#22) | **Not built** | Unary JSON chat today; typing indicator is cosmetic |
+| Token streaming (#22) | **Separate branch** | `feat/token-streaming` — do not bundle with dual-ingest |
 | Session / conversation memory | **Not built** | Graph gets a single user message per turn |
-| Eval as product API | **Not built** | Script only |
+| Eval as product API | **Not built** | Script only (promote later) |
 | Multi-tool agent | **Not built** | One corpus QA tool |
 
 ---
 
 ## Now (ship / demo)
 
-- Dual ingest + demo A/B suite + judge scores (feature branch `feat/dual-ingest-and-ab-demo`)
+- [PR #80](https://github.com/Joehl1103/dallas-ai-arxiv-chatbot/pull/80): demo deck + dual ingest + demo-ab eval suite
+- Deck: [demo-ab-unified.html](https://github.com/Joehl1103/dallas-ai-arxiv-chatbot/blob/feat/dual-ingest-and-ab-demo/docs/demo/demo-ab-unified.html)
 - Agentic architecture slides that show Deep Agent → tool → Naive RAG (already true in code)
 - Keep eval labeled as **offline tooling**, not a peer chat entrypoint
+- Run suite: `python scripts/compare_ask_paths.py --suite demo-ab` (from `agent-service/`, after dual ingest)
 
 ---
 
@@ -92,7 +95,7 @@ API/metrics: prefer `from_store` / `store_hit` over “cache” language.
 
 ## Branching rule (for you)
 
-- **`feat/dual-ingest-and-ab-demo`** — dual ingest, demo suite, demo deck/docs  
-- **`feat/token-streaming`** (or similar) — Issue #22 only  
+- **`feat/dual-ingest-and-ab-demo`** — dual ingest, demo-ab suite, demo deck/docs (PR #80)  
+- **`feat/token-streaming`** — Issue #22 only  
 
 Merge whichever is ready first; do not bundle them.

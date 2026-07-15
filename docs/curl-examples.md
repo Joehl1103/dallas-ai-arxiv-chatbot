@@ -14,12 +14,12 @@ curl -s -X POST http://localhost:3001/api/chat \
   -H 'Content-Type: application/json' \
   -d '{"query": "What problem does this paper solve?", "user_id": "test-user"}'
 
-# Ingest — proxies to agent /ingest; empty body uses the agent's default paper set
+# Ingest — proxies to agent /ingest (dual Method A + Method B); empty body uses defaults
 curl -s -X POST http://localhost:3001/api/ingest \
   -H 'Content-Type: application/json' \
   -d '{}'
 
-# Ingest — explicit arxiv_ids + force re-index
+# Ingest — explicit arxiv_ids + force re-index (both collections; slower on first run)
 curl -s -X POST http://localhost:3001/api/ingest \
   -H 'Content-Type: application/json' \
   -d '{"arxiv_ids": ["2004.04906", "2005.11401"], "force": true}'
@@ -31,12 +31,13 @@ curl -s -X POST http://localhost:3001/api/ingest \
 # Health check + active model settings
 curl -s http://localhost:8000/health
 
-# Ingest (Method A — section-based)
+# Ingest — dual Method A (section chunks) then Method B (sentence-window)
+# First run is slower (~2–3× Method A alone) because B embeds many more sentences.
 curl -s -X POST http://localhost:8000/ingest \
   -H 'Content-Type: application/json' \
   -d '{"arxiv_ids": ["2004.04906", "2005.11401"], "force": false}'
 
-# Ingest with no body — falls back to DEFAULT_ARXIV_IDS
+# Ingest with no body — falls back to DEFAULT_ARXIV_IDS (still dual A+B)
 curl -s -X POST http://localhost:8000/ingest
 
 # List indexed papers
@@ -47,7 +48,7 @@ curl -s -X POST http://localhost:8000/ask \
   -H 'Content-Type: application/json' \
   -d '{"query": "What problem does this paper solve?", "k": 5, "arxiv_id": "2004.04906"}'
 
-# Ingest (Method B — sentence-window)
+# Ingest Method B only (debug / force one collection)
 curl -s -X POST http://localhost:8000/ingest/sentence-window \
   -H 'Content-Type: application/json' \
   -d '{"arxiv_ids": ["2004.04906"], "force": false}'
