@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Repo root — hosts cross-service integration tests. The frontend/ and backend/ packages are independent.",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "test:integration": "vitest run --config test/integration/vitest.config.ts"
   },

@@ -10,6 +10,9 @@ independent packages plus a repo-level integration suite:
 | `agent-service/`    | FastAPI RAG engine: ingestion, Qdrant retrieval, LLM answers (see its README) |
 | `test/integration/` | Cross-service tests that run the real backend over HTTP |
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for required Node version, dependency
+install conventions, and PR expectations.
+
 ## Running the app with Docker Compose (recommended)
 
 One command brings up all four services (frontend, backend, agent, postgres)
