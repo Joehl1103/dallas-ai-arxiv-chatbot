@@ -35,7 +35,7 @@ export default function AssistantBubble({
           whiteSpace: "pre-wrap",
         }}
       >
-        {/* Answer text, or the animated typing indicator while pending */}
+        {/* Pending = typing indicator; streaming/done = growing or final text */}
         {message.status === "pending" ? <TypingIndicator /> : message.content}
 
         {/* Error state: inline message + Retry button */}

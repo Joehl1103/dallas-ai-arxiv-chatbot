@@ -64,6 +64,15 @@ export class AgentServiceError extends Error {
 
 export interface AgentClient {
   ask(request: { query: string; k?: number; arxiv_id?: string }): Promise<AgentAskResult>
+  /**
+   * Open a streaming ask against POST /ask (SSE).
+   * Returns the raw SSE body (text/event-stream bytes) for the caller to proxy.
+   */
+  askStream(request: {
+    query: string
+    k?: number
+    arxiv_id?: string
+  }): Promise<ReadableStream<Uint8Array>>
   ingest(request: { arxiv_ids?: string[]; force?: boolean }): Promise<AgentIngestResult>
   corpus(): Promise<AgentCorpusResult>
 }
@@ -153,7 +162,53 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
 
   return {
     ask(request) {
-      return post<AgentAskResult>("/ask", request, askTimeoutMs)
+      return post<AgentAskResult>("/ask/unary", request, askTimeoutMs)
+    },
+    async askStream(request) {
+      let response: Response
+      try {
+        response = await fetch(`${baseUrl}/ask`, {
+          method: "POST",
+          headers: {
+            Accept: "text/event-stream",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(askTimeoutMs),
+        })
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        throw new AgentServiceError(
+          `agent service unreachable at ${baseUrl}/ask: ${reason}`,
+        )
+      }
+
+      if (!response.ok) {
+        let detail = response.statusText
+        try {
+          const errorBody = (await response.json()) as { detail?: unknown }
+          if (errorBody.detail) {
+            detail =
+              typeof errorBody.detail === "string"
+                ? errorBody.detail
+                : JSON.stringify(errorBody.detail)
+          }
+        } catch {
+          // Non-JSON error body — statusText is the best we have.
+        }
+        throw new AgentServiceError(
+          `agent service responded ${response.status} on /ask: ${detail}`,
+          response.status,
+        )
+      }
+
+      if (!response.body) {
+        throw new AgentServiceError(
+          "agent service returned an empty body on /ask",
+        )
+      }
+
+      return response.body
     },
     ingest(request) {
       return post<AgentIngestResult>("/ingest", request, ingestTimeoutMs)

@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-// The two status labels shown while an assistant reply is pending, matching
-// the design's spec. The real app is UNARY — one buffered POST /api/chat
-// call, no token streaming (that's tracked separately in issue #22) — so
-// this is a timed cycle between two static labels for the single pending
-// request, not a live progress feed from the backend.
+// The two status labels shown while an assistant reply is pending (before
+// the first streamed token). Once tokens arrive, useChat switches status to
+// "streaming" and the bubble shows growing text instead of this indicator.
 const RETRIEVAL_LABEL = "Retrieval agent · searching Qdrant";
 const SYNTHESIS_LABEL = "QA agent · synthesizing";
 

@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import queue
+import threading
+from collections.abc import Iterator
+from typing import Any
+
 from langchain_core.messages import AIMessage, ToolMessage
 
+from agentic_rag.stream_bridge import set_stream_emitter, set_user_query
 from app.agents.gate import Intent, classify_intent
 from app.agents.qa import AskResult
 
@@ -12,6 +18,9 @@ _GREETING_ANSWER = (
     "I can answer questions about the papers in your library, "
     "with citations to the exact sections. "
 )
+
+# Public alias for HTTP streaming / other callers that need the same greeting text.
+GREETING_ANSWER = _GREETING_ANSWER
 
 
 class AgentSkippedRagError(RuntimeError):
@@ -50,7 +59,12 @@ def ask_via_graph(
 
     from agentic_rag.agent import graph
 
-    state = graph.invoke({"messages": [{"role": "user", "content": query}]})
+    set_user_query(query)
+    try:
+        state = graph.invoke({"messages": [{"role": "user", "content": query}]})
+    finally:
+        set_user_query(None)
+
     messages = state.get("messages", [])
 
     tool_result = _extract_tool_ask(messages)
@@ -64,6 +78,69 @@ def ask_via_graph(
         f"Deep Agent graph did not produce a valid answer_corpus_question "
         f"result for query: {query!r}"
     )
+
+
+def iter_ask_via_graph_events(
+    query: str,
+    *,
+    k: int = 5,
+    arxiv_id: str | None = None,
+) -> Iterator[dict[str, Any]]:
+    """
+    SSE-ready events for the agentic streaming path (Issue #22 Option A).
+
+    Flow:
+        greeting → status+done
+        else → status(deciding) → (tool may emit retrieving/generating/token*)
+             → done | raises AgentSkippedRagError
+
+    Deep Agent `graph.invoke` runs in a worker thread so this generator can
+    yield tool tokens as they arrive instead of buffering the whole graph run.
+    """
+    if classify_intent(query) is Intent.GREETING:
+        yield {"type": "status", "phase": "greeting"}
+        yield {"type": "done", "answer": _GREETING_ANSWER, "sources": []}
+        return
+
+    yield {"type": "status", "phase": "deciding"}
+
+    event_q: queue.Queue[tuple[str, Any]] = queue.Queue()
+    result_box: dict[str, AskResult] = {}
+    error_box: dict[str, BaseException] = {}
+
+    def emit(event: dict[str, Any]) -> None:
+        event_q.put(("event", event))
+
+    def worker() -> None:
+        set_stream_emitter(emit)
+        try:
+            result_box["result"] = ask_via_graph(query, k=k, arxiv_id=arxiv_id)
+        except BaseException as exc:  # noqa: BLE001 — surface to generator
+            error_box["exc"] = exc
+        finally:
+            set_stream_emitter(None)
+            event_q.put(("end", None))
+
+    thread = threading.Thread(target=worker, name="ask-via-graph-stream", daemon=True)
+    thread.start()
+
+    while True:
+        kind, payload = event_q.get()
+        if kind == "end":
+            break
+        yield payload  # type: ignore[misc]
+
+    thread.join()
+
+    if "exc" in error_box:
+        raise error_box["exc"]
+
+    result = result_box["result"]
+    yield {
+        "type": "done",
+        "answer": result.answer,
+        "sources": [source.model_dump() for source in result.sources],
+    }
 
 
 def _extract_tool_ask(messages: list) -> AskResult | None:

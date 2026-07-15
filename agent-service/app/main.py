@@ -1,9 +1,15 @@
+import json
 import time
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
-from agentic_rag.invoke import AgentSkippedRagError, ask_via_graph
+from agentic_rag.invoke import (
+    AgentSkippedRagError,
+    ask_via_graph,
+    iter_ask_via_graph_events,
+)
 from app.agents.qa import AskResult, answer_question_sentence_window
 from app.agents.retrieval_debug import RetrievalPeekResult, peek_retrieval_score
 from app.agents.summarizer import PaperSummary, summarize_paper
@@ -185,22 +191,19 @@ def corpus() -> CorpusResponse:
     return CorpusResponse(papers=papers)
 
 
-@app.post("/ask", response_model=AskResult)
-def ask(request: AskRequest) -> AskResult:
+@app.post("/ask/unary", response_model=AskResult)
+def ask_unary(request: AskRequest) -> AskResult:
     """
-    Agentic ask endpoint — routes through the Deep Agent graph
-    (agentic_rag.invoke.ask_via_graph) instead of the linear pipeline.
+    Unary (non-streaming) agentic ask — backup of the pre–Issue #22 JSON path.
 
-    The greeting gate (Gate 1) lives inside ask_via_graph, so this route
-    does not need its own greeting branch.
+    Same Deep Agent graph as production chat (`ask_via_graph`), but returns a
+    single JSON AskResult instead of SSE. Prefer POST /ask for chat.
 
     Example request:
         {"query":"What problem does this paper solve?","k":5,"arxiv_id":"2004.04906"}
 
     If the graph finishes without producing a valid answer_corpus_question
-    tool result, ask_via_graph raises AgentSkippedRagError. We do NOT fall
-    back to the linear pipeline in that case — we fail loudly with a 502 so
-    a misbehaving agent is visible instead of silently masked.
+    tool result, ask_via_graph raises AgentSkippedRagError → HTTP 502.
     """
     try:
         return ask_via_graph(request.query, k=request.k, arxiv_id=request.arxiv_id)
@@ -209,6 +212,56 @@ def ask(request: AskRequest) -> AskResult:
             status_code=502,
             detail=f"Agent did not answer via the corpus RAG tool: {error}",
         )
+
+
+def _format_sse(payload: dict) -> str:
+    """One Server-Sent Event: `data: {json}\\n\\n`."""
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+@app.post("/ask")
+def ask(request: AskRequest) -> StreamingResponse:
+    """
+    Production agentic ask (Issue #22) — Server-Sent Events.
+
+    Returns text/event-stream with JSON payloads:
+      status → token* → done   (or error)
+
+    Deep Agent decide → corpus RAG tool; answer tokens stream while generating.
+    For buffered JSON, use POST /ask/unary.
+
+    Example (curl):
+        curl -N -X POST http://localhost:8000/ask \\
+          -H "Content-Type: application/json" \\
+          -d "{\"query\":\"How is DPR trained?\"}"
+    """
+
+    def event_bytes():
+        try:
+            for event in iter_ask_via_graph_events(
+                query=request.query,
+                k=request.k,
+                arxiv_id=request.arxiv_id,
+            ):
+                yield _format_sse(event)
+        except AgentSkippedRagError as exc:
+            yield _format_sse(
+                {
+                    "type": "error",
+                    "message": f"Agent did not answer via the corpus RAG tool: {exc}",
+                }
+            )
+        except Exception as exc:  # noqa: BLE001 — surface to client as SSE error
+            yield _format_sse({"type": "error", "message": str(exc)})
+
+    return StreamingResponse(
+        event_bytes(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/ingest/sentence-window")

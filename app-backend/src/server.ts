@@ -1,9 +1,10 @@
 // backend/src/server.ts
 import express, { type Express, type Response } from "express";
 import cors from "cors";
-import { AgentServiceError, type AgentClient } from "./agent-client";
+import { AgentServiceError, type AgentClient, type AgentSourceCitation } from "./agent-client";
 import type { ExchangeStore } from "./exchange-store";
-import type { AskResponse, ErrorResponse } from "./types";
+import type { AskResponse, ErrorResponse, Source } from "./types";
+import { findLastDoneEvent, formatSse } from "./sse";
 
 // Everything the routes need from the outside world. index.ts composes the
 // real agent client + store; tests inject fakes — no mocking library needed.
@@ -122,6 +123,107 @@ export function createApp(deps: AppDeps): Express {
       trace_id: exchange.id,
     };
     response.json(body);
+  });
+
+  // Streaming chat: proxy agent POST /ask (SSE) to the browser.
+  // Issue #22 Slice 4 — frontend still uses unary /api/chat until Slice 5.
+  app.post("/api/chat/stream", async function handleChatStream(request, response) {
+    const { query, user_id } = request.body ?? {};
+
+    if (typeof query !== "string" || query.trim() === "") {
+      const body: ErrorResponse = { error: "query must be a non-empty string" };
+      response.status(400).json(body);
+      return;
+    }
+
+    let upstream: ReadableStream<Uint8Array>;
+    try {
+      upstream = await agentClient.askStream({ query });
+    } catch (error) {
+      if (error instanceof AgentServiceError) {
+        sendAgentError(response, error, true);
+        return;
+      }
+      sendUnexpectedError(response, "chat stream handler", error);
+      return;
+    }
+
+    response.status(200);
+    response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    response.setHeader("Cache-Control", "no-cache");
+    response.setHeader("Connection", "keep-alive");
+    // Disable proxy buffering when present (nginx).
+    response.setHeader("X-Accel-Buffering", "no");
+    if (typeof response.flushHeaders === "function") {
+      response.flushHeaders();
+    }
+
+    const reader = upstream.getReader();
+    const decoder = new TextDecoder();
+    let sseBuffer = "";
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        sseBuffer += chunk;
+        response.write(chunk);
+      }
+    } catch (error) {
+      console.error("Error while proxying chat stream:", error);
+      response.write(
+        formatSse({
+          type: "error",
+          message: "Stream interrupted while reading from the agent service",
+        }),
+      );
+      response.end();
+      return;
+    }
+
+    const doneEvent = findLastDoneEvent(sseBuffer);
+    if (doneEvent) {
+      const agentSources = Array.isArray(doneEvent.sources)
+        ? (doneEvent.sources as AgentSourceCitation[])
+        : [];
+      try {
+        const exchange = await exchangeStore.create({
+          query,
+          answer: doneEvent.answer,
+          sources: agentSources,
+          user_id:
+            typeof user_id === "string" && user_id !== "" ? user_id : "anon",
+        });
+        const narrowed: Source[] = agentSources.map(function narrowSource(source) {
+          return {
+            n: source.n,
+            title: source.title,
+            section: source.section,
+            text: source.text,
+          };
+        });
+        // Extra event so the UI can attach trace_id after tokens finish.
+        response.write(
+          formatSse({
+            type: "meta",
+            trace_id: exchange.id,
+            sources: narrowed,
+            usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+          }),
+        );
+      } catch (error) {
+        console.error("Failed to persist streamed exchange:", error);
+        response.write(
+          formatSse({
+            type: "error",
+            message: "Failed to save chat exchange",
+          }),
+        );
+      }
+    }
+
+    response.end();
   });
 
   // Ingest endpoint: thin proxy to the agent's POST /ingest. An empty body

@@ -1,4 +1,5 @@
 import atexit
+import os
 from functools import lru_cache
 
 from qdrant_client import QdrantClient
@@ -14,7 +15,7 @@ from qdrant_client.models import (
 
 COLLECTION_NAME = "papers"
 COLLECTION_SENTENCE_WINDOW = "papers_sentence_window"
-VECTOR_DB_PATH = "./qdrant_data"
+VECTOR_DB_PATH = os.environ.get("QDRANT_PATH", "./qdrant_data")
 
 
 @lru_cache(maxsize=1)

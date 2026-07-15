@@ -1,37 +1,41 @@
-// Frontend integration test for the chat contract.
+// Frontend integration test for the chat contract (streaming).
 //
-// Unlike the unit tests, this drives the REAL askApi through the REAL useChat
-// hook with nothing mocked except `fetch` at the network boundary. It proves
-// the whole frontend chain (fetch -> askApi JSON parse -> useChat state) agrees
-// with the backend's response shape.
-//
-// The fixture below mirrors `backend/src/mock.ts` (MOCK_RESPONSE). The two
-// packages are built independently, so the shape is duplicated here rather than
-// imported across the package boundary. The repo-level integration test
-// (test/integration/chat-contract.test.ts) runs the real backend and is what
-// catches drift between these two definitions.
+// Drives real askApiStream through real useChat with fetch mocked at the
+// network boundary. Proves the frontend understands the backend SSE shape.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useChat } from "@/hooks/use-chat";
-import type { AskResponse } from "@/lib/types";
 
-// Mirrors backend/src/mock.ts MOCK_RESPONSE.
-const BACKEND_MOCK_RESPONSE: AskResponse = {
-  answer: "DPR replaces sparse retrieval with dense embeddings... [1]",
-  sources: [{ n: 1, title: "DPR", section: "Method", text: "..." }],
-  usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
-  trace_id: "mock-000",
-};
+const SOURCES = [{ n: 1, title: "DPR", section: "Method", text: "..." }];
 
-// Build a fetch Response whose JSON body is the backend mock.
-function backendResponse(): Response {
-  return new Response(JSON.stringify(BACKEND_MOCK_RESPONSE), {
+function streamResponse(): Response {
+  const sse = [
+    { type: "status", phase: "retrieving" },
+    { type: "status", phase: "generating" },
+    { type: "token", text: "DPR " },
+    { type: "token", text: "uses dense embeddings" },
+    {
+      type: "done",
+      answer: "DPR uses dense embeddings",
+      sources: SOURCES,
+    },
+    {
+      type: "meta",
+      trace_id: "mock-000",
+      sources: SOURCES,
+      usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+    },
+  ]
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join("");
+
+  return new Response(sse, {
     status: 200,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/event-stream" },
   });
 }
 
-describe("chat contract (frontend integration)", () => {
+describe("chat contract (frontend streaming integration)", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
   });
@@ -39,9 +43,9 @@ describe("chat contract (frontend integration)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("sends to /api/chat and renders the backend answer + sources end-to-end", async () => {
+  it("sends to /api/chat/stream and accumulates tokens end-to-end", async () => {
     const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValue(backendResponse());
+    fetchMock.mockResolvedValue(streamResponse());
 
     const { result } = renderHook(() => useChat());
 
@@ -49,23 +53,16 @@ describe("chat contract (frontend integration)", () => {
       await result.current.sendMessage("How does DPR compare?");
     });
 
-    // The hook hit the agreed endpoint with a well-formed request body.
     expect(fetchMock).toHaveBeenCalledOnce();
     const calledUrl = fetchMock.mock.calls[0][0] as string;
-    const calledInit = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(calledUrl).toContain("/api/chat");
-    expect(calledInit.method).toBe("POST");
-    const sentBody = JSON.parse(calledInit.body as string);
-    expect(sentBody.query).toBe("How does DPR compare?");
-    expect(sentBody.user_id).toBe("anon");
+    expect(calledUrl).toContain("/api/chat/stream");
 
-    // The assistant turn carries the parsed answer + sources from the backend.
     await waitFor(() => {
       const assistant = result.current.messages[1];
       expect(assistant.role).toBe("assistant");
-      expect(assistant.content).toBe(BACKEND_MOCK_RESPONSE.answer);
+      expect(assistant.content).toBe("DPR uses dense embeddings");
       expect(assistant.status).toBe("done");
-      expect(assistant.sources).toEqual(BACKEND_MOCK_RESPONSE.sources);
+      expect(assistant.sources).toEqual(SOURCES);
     });
   });
 });

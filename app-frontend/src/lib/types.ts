@@ -37,8 +37,13 @@ export interface ChatMessage {
   id: string;
   role: Role;
   content: string;
-  status?: "pending" | "done" | "error";
+  // pending = waiting (typing indicator)
+  // streaming = tokens arriving (show growing text)
+  // done / error = finished
+  status?: "pending" | "streaming" | "done" | "error";
   sources?: Source[];
+  /** Optional stream phase from SSE status events (retrieving / generating). */
+  streamPhase?: string;
 }
 
 // The request body sent to the backend POST /api/chat endpoint.

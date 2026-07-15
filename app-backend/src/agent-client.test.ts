@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 describe("createAgentClient", () => {
-  test("ask POSTs JSON to <baseUrl>/ask and returns the parsed result", async () => {
+  test("ask POSTs JSON to <baseUrl>/ask/unary and returns the parsed result", async () => {
     const askResult = { answer: "hi [1]", sources: [] }
     const fetchMock = fetchStub(() => jsonResponse(askResult))
     vi.stubGlobal("fetch", fetchMock)
@@ -31,10 +31,33 @@ describe("createAgentClient", () => {
 
     expect(result).toEqual(askResult)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe("http://agent:8000/ask")
+    expect(url).toBe("http://agent:8000/ask/unary")
     expect(init.method).toBe("POST")
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json")
     expect(JSON.parse(init.body as string)).toEqual({ query: "What is DPR?" })
+  })
+
+  test("askStream POSTs to <baseUrl>/ask and returns the body stream", async () => {
+    const sse = 'data: {"type":"done","answer":"ok","sources":[]}\n\n'
+    const fetchMock = vi.fn(async () => {
+      return new Response(sse, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const client = createAgentClient({ baseUrl: "http://agent:8000" })
+    const stream = await client.askStream({ query: "What is DPR?" })
+    const text = await new Response(stream).text()
+
+    expect(text).toContain('"type":"done"')
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe("http://agent:8000/ask")
+    expect(init.method).toBe("POST")
+    expect((init.headers as Record<string, string>)["Accept"]).toBe(
+      "text/event-stream",
+    )
   })
 
   test("a trailing slash on baseUrl does not produce a double slash", async () => {
@@ -44,7 +67,7 @@ describe("createAgentClient", () => {
     const client = createAgentClient({ baseUrl: "http://agent:8000/" })
     await client.ask({ query: "q" })
 
-    expect(fetchMock.mock.calls[0][0]).toBe("http://agent:8000/ask")
+    expect(fetchMock.mock.calls[0][0]).toBe("http://agent:8000/ask/unary")
   })
 
   test("ingest POSTs to <baseUrl>/ingest", async () => {

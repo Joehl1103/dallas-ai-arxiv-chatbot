@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { askApi, ingestApi, fetchCorpus } from "./api";
+import { askApi, askApiStream, ingestApi, fetchCorpus } from "./api";
 import type {
   AskRequest,
   AskResponse,
@@ -80,6 +80,29 @@ describe("askApi", () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
 
     await expect(askApi(sampleRequest)).rejects.toThrow("Failed to fetch");
+  });
+
+  it("askApiStream POSTs to /api/chat/stream and invokes token handlers", async () => {
+    const sse =
+      'data: {"type":"token","text":"Hel"}\n\n' +
+      'data: {"type":"token","text":"lo"}\n\n' +
+      'data: {"type":"done","answer":"Hello","sources":[]}\n\n' +
+      'data: {"type":"meta","trace_id":"t1","sources":[],"usage":{"input_tokens":0,"output_tokens":0,"cost_usd":0}}\n\n';
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(sse, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+
+    const tokens: string[] = [];
+    await askApiStream(sampleRequest, {
+      onToken: (t) => tokens.push(t),
+    });
+
+    expect(tokens).toEqual(["Hel", "lo"]);
+    const calledUrl = vi.mocked(fetch).mock.calls[0][0] as string;
+    expect(calledUrl).toContain("/api/chat/stream");
   });
 });
 
