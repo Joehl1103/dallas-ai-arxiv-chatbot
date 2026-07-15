@@ -1,7 +1,7 @@
 // frontend/src/hooks/use-chat.ts
 import { useState, useCallback } from "react";
-import { askApi } from "@/lib/api";
-import type { ChatMessage, AskRequest } from "@/lib/types";
+import { askApiStream } from "@/lib/api";
+import type { ChatMessage, AskRequest, Source } from "@/lib/types";
 
 // Create a fresh chat message with a unique id.
 function makeMessage(
@@ -37,10 +37,8 @@ export function useChat() {
     [],
   );
 
-  // Core send routine, parameterized by the history to send and the
-  // assistant message id to write the answer into. The backend returns one
-  // buffered JSON object, so we await the whole response and patch the answer
-  // text + sources in a single update.
+  // Core send: stream SSE from /api/chat/stream into the assistant bubble.
+  // Issue #22 Slice 5 — tokens append live; sources arrive on done/meta.
   const runSend = useCallback(
     async (query: string, history: ChatMessage[], assistantId: string) => {
       setIsSending(true);
@@ -49,13 +47,50 @@ export function useChat() {
         history: history,
         user_id: "anon",
       };
+      let accumulated = "";
+      let latestSources: Source[] | undefined;
+      let sawErrorEvent = false;
+
       try {
-        const response = await askApi(request);
-        patchMessage(assistantId, {
-          content: response.answer,
-          sources: response.sources,
-          status: "done",
+        await askApiStream(request, {
+          onStatus(phase) {
+            patchMessage(assistantId, { streamPhase: phase });
+          },
+          onToken(text) {
+            accumulated += text;
+            patchMessage(assistantId, {
+              content: accumulated,
+              status: "streaming",
+            });
+          },
+          onDone(payload) {
+            accumulated = payload.answer || accumulated;
+            latestSources = payload.sources;
+            patchMessage(assistantId, {
+              content: accumulated,
+              sources: latestSources,
+            });
+          },
+          onMeta(payload) {
+            latestSources = payload.sources;
+            patchMessage(assistantId, {
+              sources: latestSources,
+            });
+          },
+          onErrorEvent() {
+            sawErrorEvent = true;
+            patchMessage(assistantId, { status: "error" });
+          },
         });
+
+        if (!sawErrorEvent) {
+          patchMessage(assistantId, {
+            content: accumulated,
+            sources: latestSources,
+            status: "done",
+            streamPhase: undefined,
+          });
+        }
       } catch {
         patchMessage(assistantId, { status: "error" });
       } finally {
@@ -81,7 +116,6 @@ export function useChat() {
   );
 
   const retryLast = useCallback(async () => {
-    // Find the last user message and the assistant message after it.
     let lastUserIndex = -1;
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === "user") {
@@ -98,11 +132,11 @@ export function useChat() {
     if (!assistantMessage) {
       return;
     }
-    // Reset the failed reply back to a pending state before re-sending.
     patchMessage(assistantMessage.id, {
       content: "",
       status: "pending",
       sources: undefined,
+      streamPhase: undefined,
     });
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);

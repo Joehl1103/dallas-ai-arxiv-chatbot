@@ -69,6 +69,25 @@ function createFakeAgentClient(overrides?: Partial<AgentClient>) {
       calls.ask.push(req);
       return AGENT_ASK_RESULT;
     },
+    async askStream(req) {
+      calls.ask.push({ ...req, stream: true });
+      const sse = [
+        `data: ${JSON.stringify({ type: "status", phase: "retrieving" })}\n\n`,
+        `data: ${JSON.stringify({ type: "token", text: "DPR " })}\n\n`,
+        `data: ${JSON.stringify({
+          type: "done",
+          answer: AGENT_ASK_RESULT.answer,
+          sources: AGENT_ASK_RESULT.sources,
+        })}\n\n`,
+      ].join("");
+      const bytes = new TextEncoder().encode(sse);
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+    },
     async ingest(req) {
       calls.ingest.push(req);
       return AGENT_INGEST_RESULT;
@@ -266,6 +285,53 @@ describe("backend routes", () => {
         .send({ query: "hi" });
 
       expect(response.headers["access-control-allow-origin"]).toBe("*");
+    });
+  });
+
+  describe("POST /api/chat/stream", () => {
+    test("proxies SSE events and appends meta with trace_id after done", async () => {
+      const { app, calls, exchangeStore } = buildApp();
+      const response = await request(app)
+        .post("/api/chat/stream")
+        .send({ query: "What is DPR?", user_id: "anon" });
+
+      expect(response.status).toBe(200);
+      expect(response.headers["content-type"]).toMatch(/text\/event-stream/);
+      expect(calls.ask).toEqual([{ query: "What is DPR?", stream: true }]);
+
+      expect(response.text).toContain('"type":"status"');
+      expect(response.text).toContain('"type":"token"');
+      expect(response.text).toContain('"type":"done"');
+      expect(response.text).toContain('"type":"meta"');
+      expect(response.text).toContain("trace_id");
+
+      const exchanges = await exchangeStore.list();
+      expect(exchanges).toHaveLength(1);
+      expect(exchanges[0]?.answer).toBe(AGENT_ASK_RESULT.answer);
+    });
+
+    test("returns 400 JSON (not SSE) when query is empty", async () => {
+      const { app } = buildApp();
+      const response = await request(app)
+        .post("/api/chat/stream")
+        .send({ query: "" });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/query/i);
+    });
+
+    test("maps agent stream failure to 502 JSON", async () => {
+      const { app } = buildApp({
+        async askStream() {
+          throw new AgentServiceError("agent down", 500);
+        },
+      });
+      const response = await request(app)
+        .post("/api/chat/stream")
+        .send({ query: "What is DPR?" });
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toBe("agent down");
     });
   });
 

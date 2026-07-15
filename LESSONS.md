@@ -220,3 +220,52 @@ endpoint that misreports its config invalidates every conclusion drawn from it.
 
 **Reference:** https://github.com/Joehl1103/dallas-ai-arxiv-chatbot/pull/36
 
+---
+
+## 6. Better chat answers came from stable retrieval — not a new endpoint
+
+**Category:** Retrieval / agentic RAG / streaming (#22)
+
+**Symptom:** Same chat question sometimes hedged (“context doesn’t say…”) and
+sometimes cited the right papers/sections. A curl retest on `/ask/stream` looked
+better than an earlier UI turn. Easy to blame “streaming” or “the UI.”
+
+**Root cause:** Vector search is **query-sensitive** — the exact search string
+decides which chunks win. The agent (local `qwen2.5:7b`) could rewrite that
+string before calling the corpus tool. A bad rewrite → wrong chunks → hedging
+answer. The UI and the retest used the **same** path (`/ask/stream`); outcomes
+differed because retrieval input was unstable.
+
+**What we changed (simple version):**
+
+1. **Always keep what you typed**  
+   Search with the user’s original question every time. If the agent also
+   rewrites the query, that rewrite is only an *extra* search — it cannot
+   replace your wording.
+
+2. **Automatic query expansion (no paper list)**  
+   Think of this as a second Google query we add ourselves.  
+   - If you ask *how / train / learn…*, we also search with generic training
+     words (method, loss, positives/negatives, in-batch, …).  
+   - If you ask *compare / differ…*, we also search with compare words
+     (problem statement, retrieval, results, …).  
+   Then we **merge** hits and keep the best chunks.  
+   No hardcoded arXiv IDs or “these 5 papers only” in the system prompt.
+
+3. **Same stream path, same tool**  
+   Chat is still:  
+   ` /ask/stream → agent decides → corpus RAG tool → stream tokens `  
+   We did **not** switch to a different API to “fix quality.” We made
+   retrieval less dependent on the small model’s rewrite luck.  
+   (Separately: Ollama token streaming was fixed so pieces aren’t dropped;
+   stream was wired through the agent+tool instead of Naive-RAG-only.)
+
+**Principle:** In agentic RAG, “decide to call the tool” and “what string to
+retrieve with” are different jobs. Don’t let an unreliable rewrite be the
+*only* retrieval query — anchor on the user question, optionally expand with
+deterministic, corpus-agnostic terms, and merge.
+
+**Where:** `feat/token-streaming` worktree (`ArXivRAG-streaming`) —
+`retriever.py` (expand + merge), `stream_bridge.py` / `corpus_qa.py` (keep user
+query), `/ask/stream` via `iter_ask_via_graph_events`.
+

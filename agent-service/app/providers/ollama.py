@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -30,6 +31,38 @@ class OllamaProvider(LLMProvider, EmbeddingProvider):
     def generate(self, prompt: str) -> str:
         response = self._client.generate(model=self._llm_model, prompt=prompt)
         return str(response.get("response", "")).strip()
+
+    def generate_stream(self, prompt: str) -> Iterator[str]:
+        """
+        Yield successive text pieces from Ollama while the model generates.
+
+        Ollama's stream=True API returns many small dict chunks; each may contain
+        a "response" string fragment. We yield only non-empty fragments so callers
+        can forward them as UI tokens without blank events.
+        """
+        try:
+            stream = self._client.generate(
+                model=self._llm_model,
+                prompt=prompt,
+                stream=True,
+            )
+        except Exception as exc:
+            if _is_network_error(exc):
+                raise RuntimeError(
+                    "Cannot reach Ollama for generation. "
+                    "Check OLLAMA_BASE_URL and that `ollama serve` is running."
+                ) from exc
+            raise
+
+        for chunk in stream:
+            # Newer ollama clients yield GenerateResponse objects (mapping-like);
+            # older ones yield plain dicts. Accept both.
+            if isinstance(chunk, dict):
+                piece = chunk.get("response", "")
+            else:
+                piece = getattr(chunk, "response", "")
+            if piece:
+                yield str(piece)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:

@@ -3,33 +3,26 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useChat } from "./use-chat";
 import * as api from "@/lib/api";
-import type { AskResponse } from "@/lib/types";
-
-// Build a well-formed AskResponse with the given answer + optional sources.
-// askApi now resolves to a parsed object (not a streamed Response), so the
-// tests mock that object directly.
-function askResponse(
-  answer: string,
-  sources: AskResponse["sources"] = [],
-): AskResponse {
-  return {
-    answer: answer,
-    sources: sources,
-    usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
-    trace_id: "test-000",
-  };
-}
+import type { Source } from "@/lib/types";
 
 describe("useChat", () => {
   beforeEach(() => {
-    vi.spyOn(api, "askApi");
+    vi.spyOn(api, "askApiStream");
   });
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it("appends a user message and a pending assistant message on send", async () => {
-    vi.mocked(api.askApi).mockResolvedValue(askResponse("Hello world"));
+    vi.mocked(api.askApiStream).mockImplementation(async (_req, handlers) => {
+      handlers.onToken?.("Hello");
+      handlers.onDone?.({ answer: "Hello", sources: [] });
+      handlers.onMeta?.({
+        trace_id: "t1",
+        sources: [],
+        usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+      });
+    });
     const { result } = renderHook(() => useChat());
 
     await act(async () => {
@@ -44,11 +37,22 @@ describe("useChat", () => {
     expect(result.current.messages[1].role).toBe("assistant");
   });
 
-  it("puts the answer text and sources onto the assistant message", async () => {
-    const sources = [{ n: 1, title: "DPR", section: "Method", text: "..." }];
-    vi.mocked(api.askApi).mockResolvedValue(
-      askResponse("Hello world", sources),
-    );
+  it("accumulates streamed tokens then marks done with sources", async () => {
+    const sources: Source[] = [
+      { n: 1, title: "DPR", section: "Method", text: "..." },
+    ];
+    vi.mocked(api.askApiStream).mockImplementation(async (_req, handlers) => {
+      handlers.onStatus?.("retrieving");
+      handlers.onStatus?.("generating");
+      handlers.onToken?.("Hello ");
+      handlers.onToken?.("world");
+      handlers.onDone?.({ answer: "Hello world", sources });
+      handlers.onMeta?.({
+        trace_id: "t1",
+        sources,
+        usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+      });
+    });
     const { result } = renderHook(() => useChat());
 
     await act(async () => {
@@ -63,7 +67,7 @@ describe("useChat", () => {
   });
 
   it("marks the assistant message as error on failure", async () => {
-    vi.mocked(api.askApi).mockRejectedValue(new Error("Failed to fetch"));
+    vi.mocked(api.askApiStream).mockRejectedValue(new Error("Failed to fetch"));
     const { result } = renderHook(() => useChat());
 
     await act(async () => {
@@ -76,7 +80,9 @@ describe("useChat", () => {
   });
 
   it("retryLast re-sends the last user query and replaces the failed reply", async () => {
-    vi.mocked(api.askApi).mockRejectedValueOnce(new Error("Failed to fetch"));
+    vi.mocked(api.askApiStream).mockRejectedValueOnce(
+      new Error("Failed to fetch"),
+    );
     const { result } = renderHook(() => useChat());
 
     await act(async () => {
@@ -86,7 +92,17 @@ describe("useChat", () => {
       expect(result.current.messages[1].status).toBe("error"),
     );
 
-    vi.mocked(api.askApi).mockResolvedValueOnce(askResponse("recovered"));
+    vi.mocked(api.askApiStream).mockImplementationOnce(
+      async (_req, handlers) => {
+        handlers.onToken?.("recovered");
+        handlers.onDone?.({ answer: "recovered", sources: [] });
+        handlers.onMeta?.({
+          trace_id: "t2",
+          sources: [],
+          usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+        });
+      },
+    );
     await act(async () => {
       await result.current.retryLast();
     });

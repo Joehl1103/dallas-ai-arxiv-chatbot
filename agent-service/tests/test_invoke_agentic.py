@@ -145,3 +145,46 @@ def test_empty_message_list_raises_agent_skipped_rag_error(monkeypatch: pytest.M
 
     with pytest.raises(AgentSkippedRagError):
         ask_via_graph("How is DPR trained?")
+
+
+# --- Streaming iterator (Option A) -------------------------------------------
+
+
+def test_iter_ask_via_graph_events_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agentic_rag.invoke import iter_ask_via_graph_events
+
+    events = list(iter_ask_via_graph_events("hi"))
+    assert events[0] == {"type": "status", "phase": "greeting"}
+    assert events[1]["type"] == "done"
+    assert events[1]["sources"] == []
+
+
+def test_iter_ask_via_graph_events_streams_tool_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When the graph actually runs the corpus tool, tokens reach the iterator."""
+    from agentic_rag.invoke import iter_ask_via_graph_events
+    from agentic_rag.tools.corpus_qa import run_corpus_qa
+    from app.agents import qa
+    from tests.conftest import FakeLLM, make_chunk
+
+    monkeypatch.setattr(qa, "get_llm", lambda: FakeLLM("Hello world"))
+    monkeypatch.setattr(
+        qa,
+        "retrieve_chunks",
+        lambda query, k, arxiv_id, **kwargs: [make_chunk(0.9)],
+    )
+
+    class _ToolCallingGraph:
+        def invoke(self, state: dict) -> dict:
+            query = state["messages"][0]["content"]
+            result = run_corpus_qa(query)
+            return {"messages": [_tool_message(result)]}
+
+    _install_fake_agent_module(monkeypatch, _ToolCallingGraph())
+
+    events = list(iter_ask_via_graph_events("How is DPR trained?"))
+    types = [e["type"] for e in events]
+    assert events[0] == {"type": "status", "phase": "deciding"}
+    assert "token" in types
+    assert types[-1] == "done"
+    assert "Hello" in events[-1]["answer"]
+    assert len(events[-1]["sources"]) == 1

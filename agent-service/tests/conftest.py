@@ -29,6 +29,14 @@ class FakeLLM:
         self.prompts.append(prompt)
         return self.response
 
+    def generate_stream(self, prompt: str):
+        """Yield the same text in small pieces (simulates token streaming)."""
+        self.prompts.append(prompt)
+        # Split into ~word-sized chunks so tests can assert multiple yields.
+        for piece in self.response.split(" "):
+            if piece:
+                yield piece + " "
+
 
 def make_chunk(score: float, *, n: int = 1) -> RetrievedChunk:
     """Build a RetrievedChunk with a controllable retrieval score."""
