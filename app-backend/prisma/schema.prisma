@@ -1,0 +1,128 @@
+// Prisma schema for the app-backend's Postgres persistence layer.
+//
+// Mirrors the DDL in docs/superpowers/specs/2026-07-07-postgres-schema-design.md
+// exactly — see that spec for the entity overview and design rationale.
+// Table/column names are snake_case (via @@map / @map) to match Postgres
+// convention; Prisma model/field names stay camelCase for the generated
+// TypeScript client.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// A chat user. Username-only stub until real login lands (#26).
+model User {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username  String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  sessions   Session[]
+  userPapers UserPaper[]
+
+  @@map("users")
+}
+
+// A container for a run of exchanges. "Resume a session" = load its
+// exchanges ordered by createdAt.
+model Session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String? // first query truncated to ~60 chars; app sets it
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exchanges Exchange[]
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// One Q&A round trip. The id doubles as the trace_id returned to the client.
+model Exchange {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  query     String
+  answer    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  session   Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  citations Citation[]
+
+  @@index([sessionId])
+  @@map("exchanges")
+}
+
+// Global paper catalog — one row per paper regardless of how many users
+// ingest it. arxivId is nullable to leave room for future PDF/HTML
+// ingestion, which has no arxiv id.
+model Paper {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  arxivId   String?  @unique @map("arxiv_id")
+  title     String
+  sourceUrl String?  @map("source_url")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  citations  Citation[]
+  userPapers UserPaper[]
+  summaries  Summary[]
+
+  @@map("papers")
+}
+
+// Many-to-many join: who ingested what, when.
+model UserPaper {
+  userId     String   @map("user_id") @db.Uuid
+  paperId    String   @map("paper_id") @db.Uuid
+  ingestedAt DateTime @default(now()) @map("ingested_at") @db.Timestamptz
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@id([userId, paperId])
+  @@map("user_papers")
+}
+
+// A snapshot of one retrieved chunk cited in an exchange's answer. Score,
+// section, snippet, etc. are captured at retrieval time so chat history
+// shows exactly what the user saw even after the paper is re-ingested.
+model Citation {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchangeId     String @map("exchange_id") @db.Uuid
+  paperId        String @map("paper_id") @db.Uuid
+  citationNumber Int    @map("citation_number") @db.SmallInt // matches the [n] markers in the answer text
+  score          Float  @db.Real // Qdrant similarity at retrieval time, snapshot
+  section        String
+  chunkId        String @map("chunk_id") // Qdrant point id, snapshot
+  chunkIndex     Int    @map("chunk_index")
+  snippet        String // the text shown to the user, snapshot
+
+  exchange Exchange @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  paper    Paper    @relation(fields: [paperId], references: [id], onDelete: Restrict)
+
+  @@unique([exchangeId, citationNumber])
+  @@index([exchangeId])
+  @@index([paperId])
+  @@map("citations")
+}
+
+// The agent's cache of expensive LLM-generated paper digests. Replaces the
+// agent-service's SQLite summary_store.db (migration staged separately).
+model Summary {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paperId       String   @map("paper_id") @db.Uuid
+  model         String
+  promptVersion String   @map("prompt_version")
+  payload       Json     @db.JsonB // shape varies by prompt version — legitimate JSONB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, model, promptVersion])
+  @@map("summaries")
+}

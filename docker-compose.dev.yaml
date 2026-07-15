@@ -8,6 +8,25 @@
 # server-to-server URLs use container names, not localhost.
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: arxiv_chatbot
+    ports:
+      - "5432:5432"
+    volumes:
+      # Named volume so chat history and the paper catalog survive restarts.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d arxiv_chatbot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-net
+
   agent:
     build:
       context: ./agent-service
@@ -39,13 +58,18 @@ services:
       PORT: "3001"
       # Reach the agent by its service name on the shared network.
       AGENT_SERVICE_URL: http://agent:8000
+      # Reach postgres by its service name on the shared network.
+      DATABASE_URL: postgresql://app:app@postgres:5432/arxiv_chatbot
     volumes:
       # Bind-mount source for hot-reload; the anonymous volume masks the host's
       # node_modules so the container uses its own installed dependencies.
       - ./app-backend:/app
       - /app/node_modules
     depends_on:
-      - agent
+      agent:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - app-net
 
@@ -67,9 +91,10 @@ services:
     networks:
       - app-net
 
-# Named volume for the embedded Qdrant vector store.
+# Named volumes for the embedded Qdrant vector store and Postgres data directory.
 volumes:
   qdrant_data:
+  postgres_data:
 
 # Shared network so services can resolve each other by name.
 networks:
