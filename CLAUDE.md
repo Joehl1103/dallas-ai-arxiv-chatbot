@@ -29,6 +29,7 @@ npm test                 # Vitest + supertest
 # Agent service (cd agent-service)
 make dev                 # creates venv, copies .env.example → .env, runs uvicorn on :8000
 uvicorn app.main:app --reload --port 8000   # if venv already set up
+make test                # hermetic pytest suite (no Ollama/Qdrant/network)
 
 # Repo root
 npm run test:integration # cross-service suite (no Ollama/Qdrant needed)
@@ -64,6 +65,7 @@ Request flow: browser → frontend (`VITE_API_URL`, default `http://localhost:30
 
 - Backend → frontend: `{ answer, sources[], usage, trace_id }` (`AskResponse` in each package's `types.ts`). Agent errors become a **502** with an "ingest first" hint for 5xx/network failures.
 - Agent → backend: `POST /ask` returns richer citations (`chunk_id`, `score`, `arxiv_id`, …). `app-backend/src/agent-client.ts` is the **single place** that knows the agent's URL, shapes, and failure modes (`AgentServiceError`); route handlers never touch fetch directly. The full agent citation is kept on the stored Exchange; the chat response exposes a trimmed `Source`.
+- `GET /corpus` (agent) → `GET /api/corpus` (backend, verbatim proxy) → `fetchCorpus()`/`useCorpus` (frontend): each row is `{ arxiv_id, title, abstract, authors, published, indexed }` — the seed corpus (`DEFAULT_ARXIV_IDS` in `agent-service/app/settings.py`) UNIONed with whatever is actually indexed in Qdrant, enriched with real arXiv metadata (`agent-service/app/arxiv_metadata.py`, an in-process cache over the arXiv Atom API, separate from the ingestion loader). If the arXiv fetch fails, rows still come back with real `indexed` status and empty metadata fields — never a 502. The frontend holds no bare id list; the reference sidebar (status dot + expandable abstract) and the ingest page both render from `useCorpus`.
 - The agent also exposes `/ingest`, `/summary`, `/evaluate/compare`, `/analytics/usage`, and parallel `*/sentence-window` variants of ask/ingest (an alternate chunking strategy kept side-by-side for comparison).
 
 ### Dependency injection pattern (both Node packages)
@@ -84,7 +86,7 @@ Routes: `/` is the home landing page (`HomePage`, hero + CTAs + tech-stack summa
 
 - **Unit/package tests**: colocated `*.test.ts(x)` next to source; frontend uses Testing Library + jsdom, backend uses supertest against `createApp` with fakes.
 - **Integration** (`test/integration/`): spawns the real backend as a subprocess (`helpers/backend.ts`) pointed at an in-process fake agent (`helpers/fake-agent.ts`), asserts the HTTP contract. No live credentials or network.
-- The Python `agent-service/scripts/test_*.py` are manual smoke scripts, not a pytest suite.
+- The agent service has a hermetic pytest suite under `agent-service/tests/` (`make test` or `pytest` from `agent-service/`) — no Ollama/Qdrant/network, FastAPI's `TestClient` with monkeypatched boundaries. `agent-service/scripts/test_*.py` are separate manual smoke scripts, not part of that suite.
 
 ## CI / code review
 

@@ -13,10 +13,11 @@ from app.ingest.pipeline import ingest_arxiv_ids
 from app.ingest.pipeline_sentence_window import ingest_arxiv_ids_sentence_window
 from app.analytics import CorpusAnalytics, build_corpus_analytics
 from app.metrics import record_cache, record_request, snapshot
-from app.settings import get_settings
+from app.settings import DEFAULT_ARXIV_IDS, get_settings
 from app.system_metrics import get_gpu_metrics, get_system_metrics
 from app.agents.gate import Intent, classify_intent
-from app.vectorstore import list_indexed_papers
+from app.vectorstore import list_indexed_arxiv_ids, list_indexed_papers
+from app.arxiv_metadata import fetch_metadata
 
 app = FastAPI(title="ArXivRAG Backend")
 
@@ -33,13 +34,6 @@ async def _metrics_middleware(request: Request, call_next):
     finally:
         latency_ms = (time.perf_counter() - start) * 1000.0
         record_request(request.url.path, latency_ms, is_error=status_code >= 500)
-DEFAULT_ARXIV_IDS = [
-    "2004.04906",
-    "2002.08909",
-    "2005.11401",
-    "2007.01282",
-    "2310.11511",
-]
 
 
 @app.get("/health")
@@ -119,6 +113,76 @@ class AskRequest(BaseModel):
         default=None,
         description="Optional filter to restrict retrieval to one paper",
     )
+
+
+class CorpusPaper(BaseModel):
+    """One row of the corpus: arXiv metadata merged with real indexed status."""
+
+    arxiv_id: str
+    title: str
+    abstract: str
+    authors: list[str]
+    published: str
+    indexed: bool
+
+
+class CorpusResponse(BaseModel):
+    papers: list[CorpusPaper]
+
+
+@app.get("/corpus", response_model=CorpusResponse)
+def corpus() -> CorpusResponse:
+    """
+    The seed corpus UNION whatever is actually indexed in Qdrant, each row
+    carrying arXiv metadata (title/abstract/authors/published) plus real
+    indexed status.
+
+    DEFAULT_ARXIV_IDS (app/settings.py) is the seed-corpus policy; Qdrant
+    (list_indexed_arxiv_ids) is the source of truth for what is indexed. A
+    paper ingested on demand, outside the seed list, shows up automatically
+    as an extra row once it lands in Qdrant.
+
+    Graceful degradation: if the arXiv metadata fetch fails outright, this
+    still returns 200 with every row present and real indexed status — only
+    the metadata fields (title/abstract/authors/published) come back empty.
+    A flaky arXiv response should never break the sidebar or ingest page.
+
+    This is the same fetch_metadata() seam the future on-demand-ingestion
+    flow (pick/paste an id -> preview metadata -> ingest) will reuse.
+    """
+    indexed_ids = list_indexed_arxiv_ids()
+    all_ids = sorted(set(DEFAULT_ARXIV_IDS) | set(indexed_ids))
+    indexed_id_set = set(indexed_ids)
+
+    metadata_by_id = fetch_metadata(all_ids)
+
+    papers: list[CorpusPaper] = []
+    for arxiv_id in all_ids:
+        metadata = metadata_by_id.get(arxiv_id)
+        if metadata is None:
+            papers.append(
+                CorpusPaper(
+                    arxiv_id=arxiv_id,
+                    title="",
+                    abstract="",
+                    authors=[],
+                    published="",
+                    indexed=arxiv_id in indexed_id_set,
+                )
+            )
+        else:
+            papers.append(
+                CorpusPaper(
+                    arxiv_id=metadata.arxiv_id,
+                    title=metadata.title,
+                    abstract=metadata.abstract,
+                    authors=metadata.authors,
+                    published=metadata.published,
+                    indexed=arxiv_id in indexed_id_set,
+                )
+            )
+
+    return CorpusResponse(papers=papers)
 
 
 @app.post("/ask", response_model=AskResult)

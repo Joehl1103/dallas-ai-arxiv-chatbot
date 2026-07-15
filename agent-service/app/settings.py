@@ -2,6 +2,17 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The seed corpus: the arXiv ids ingested by default when POST /ingest (or
+# /ingest/sentence-window) is called with no arxiv_ids in the body. This is
+# the single definition — app/main.py and streamlit_app.py both import it
+# rather than keeping their own copies.
+DEFAULT_ARXIV_IDS: list[str] = [
+    "2004.04906",
+    "2002.08909",
+    "2005.11401",
+    "2007.01282",
+    "2310.11511",
+]
 
 
 class Settings(BaseSettings):

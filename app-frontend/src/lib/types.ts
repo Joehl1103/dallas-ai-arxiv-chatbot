@@ -74,3 +74,22 @@ export interface IngestResponse {
   total_chunks: number; // chunks embedded across loaded papers
   vector_size: number; // embedding dimension of the vector store
 }
+
+// One paper as returned by GET /api/corpus: real arXiv metadata merged with
+// real indexed status. This is the ONLY paper-shaped data the frontend
+// holds — there is no separate bare-id list. `title`/`abstract`/`authors`/
+// `published` come back empty/[] if the agent's arXiv fetch failed (see
+// agent-service's graceful-degradation contract); UI must handle that.
+export interface CorpusPaper {
+  arxiv_id: string;
+  title: string;
+  abstract: string;
+  authors: string[];
+  published: string;
+  indexed: boolean; // real Qdrant-indexed status, not a guess
+}
+
+// The full response body returned by GET /api/corpus.
+export interface CorpusResponse {
+  papers: CorpusPaper[];
+}

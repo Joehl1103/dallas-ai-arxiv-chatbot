@@ -88,6 +88,7 @@ npm test         # Vitest unit tests (fake agent client, supertest against the a
 | GET    | `/health`     | `{ "status": "ok" }`                                                                                                                                                                                                                                                                    |
 | POST   | `/api/chat`   | body `{ query, history?, user_id? }` → calls the agent's `/ask`, stores an `Exchange`, returns `{ answer, sources, usage, trace_id }`. `trace_id` is the stored exchange's id. `history` is accepted but not yet forwarded; `usage` is zeroed until the agent reports token accounting. |
 | POST   | `/api/ingest` | body `{ arxiv_ids?, force? }` (or empty) → proxies the agent's `/ingest` and echoes its pipeline summary. Empty body ingests the agent's default paper set.                                                                                                                             |
+| GET    | `/api/corpus` | proxies the agent's `/corpus` and echoes its rows verbatim: `{ papers: [{ arxiv_id, title, abstract, authors, published, indexed }] }` — the seed corpus union whatever is actually indexed in Qdrant, with real arXiv metadata.                                                       |
 
 Bootstrap flow: papers must be ingested before `/api/chat` can answer —
 `curl -X POST localhost:3001/api/ingest -H 'Content-Type: application/json' -d '{}'`
