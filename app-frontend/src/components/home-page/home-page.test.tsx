@@ -97,5 +97,15 @@ describe("HomePage", () => {
     expect(hvmehtaLink).toHaveAttribute("href", "https://github.com/hvmehta");
     expect(hvmehtaLink).toHaveAttribute("target", "_blank");
     expect(hvmehtaLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const siddhantLink = screen.getByRole("link", {
+      name: "siddhanttiwari19",
+    });
+    expect(siddhantLink).toHaveAttribute(
+      "href",
+      "https://github.com/siddhanttiwari19",
+    );
+    expect(siddhantLink).toHaveAttribute("target", "_blank");
+    expect(siddhantLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

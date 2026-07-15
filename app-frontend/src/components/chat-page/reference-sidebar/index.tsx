@@ -11,12 +11,14 @@
 // message instead of an empty box.
 
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { useCorpus } from "@/hooks/use-corpus";
 import type { CorpusPaper } from "@/lib/types";
 
 export default function ReferenceSidebar() {
   const [expanded, setExpanded] = useState(true);
   const { papers, isLoading, error } = useCorpus();
+  const navigate = useNavigate();
 
   // Flip the whole panel open/closed. The toggle button stays mounted in both
   // states so a collapsed panel can always be reopened.
@@ -46,6 +48,14 @@ export default function ReferenceSidebar() {
               Reference · papers
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => navigate("/sources")}
+            className="mb-2 ml-10.5 self-start whitespace-nowrap text-[10px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+          >
+            View sources
+          </button>
 
           {isLoading && (
             <p className="px-2 py-2 text-[12px] text-muted-foreground">

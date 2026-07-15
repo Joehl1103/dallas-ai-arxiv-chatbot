@@ -231,3 +231,9 @@ comments or pull requests.
 No Anthropic API key is required — the agent uses an open-source model
 backend. The `CLAUDE.md` file in the repo root provides project-specific
 context that the agent reads automatically.
+
+## Contributors
+
+- [Joehl1103](https://github.com/Joehl1103)
+- [hvmehta](https://github.com/hvmehta)
+- [siddhanttiwari19](https://github.com/siddhanttiwari19)
