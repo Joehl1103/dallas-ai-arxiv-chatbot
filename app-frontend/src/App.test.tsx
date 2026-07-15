@@ -1,7 +1,7 @@
 // frontend/src/App.test.tsx
 //
 // Locks the route table: "/" renders the home landing page, "/chat" the
-// chat view, "/ingest" the ingest view, and unknown paths fall back to
+// chat view, "/sources" the sources view, and unknown paths fall back to
 // home (the conventional landing behavior for an unmatched path).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -50,13 +50,10 @@ describe("App routes", () => {
     expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
   });
 
-  it("renders the ingest page at /ingest", () => {
-    renderAt("/ingest");
-    expect(
-      screen.getByRole("button", { name: /ingest papers/i }),
-    ).toBeInTheDocument();
+  it("renders the sources page at /sources", () => {
+    renderAt("/sources");
+    expect(screen.getByText("Sources")).toBeInTheDocument();
   });
-
   it("redirects unknown paths to the home page", () => {
     renderAt("/no-such-page");
     expect(

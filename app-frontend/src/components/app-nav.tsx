@@ -20,7 +20,7 @@ interface MenuItem {
 const MENU_ITEMS: MenuItem[] = [
   { label: "Home", to: "/", matchExact: true },
   { label: "Chat", to: "/chat" },
-  { label: "Papers", to: "/ingest" },
+  { label: "Sources", to: "/sources" },
 ];
 
 export default function AppNav() {

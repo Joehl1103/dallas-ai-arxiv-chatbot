@@ -3,7 +3,7 @@
 import AppNav from "@/components/app-nav";
 
 /**
- * Static header matching the chat/ingest pages': hamburger nav left, title +
+* Static header matching the chat/sources pages': hamburger nav left, title +
  * subtitle centered absolutely.
  */
 export default function HomeHeader() {

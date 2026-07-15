@@ -47,13 +47,13 @@ export default function Hero() {
           Start chatting <span className="text-[15px]">→</span>
         </Link>
         <Link
-          to="/ingest"
+          to="/sources"
           className={cn(
             buttonVariants({ variant: "outline" }),
             "h-[42px] gap-2 rounded-[11px] px-5 text-sm font-medium",
           )}
         >
-          Manage papers
+          View sources
         </Link>
       </div>
     </div>

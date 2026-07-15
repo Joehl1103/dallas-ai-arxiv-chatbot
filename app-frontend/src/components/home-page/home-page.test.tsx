@@ -49,11 +49,10 @@ describe("HomePage", () => {
     expect(startChatting).toHaveAttribute("href", "/chat");
   });
 
-  it("renders a 'Manage papers' link to the ingest route", () => {
+  it("renders a 'View sources' link to the sources route", () => {
     renderHomePage();
-
-    const managePapers = screen.getByRole("link", { name: /manage papers/i });
-    expect(managePapers).toHaveAttribute("href", "/ingest");
+    const viewSources = screen.getByRole("link", { name: /view sources/i });
+    expect(viewSources).toHaveAttribute("href", "/sources");
   });
 
   it("renders the tech-stack chips with real technology names, not placeholders", () => {

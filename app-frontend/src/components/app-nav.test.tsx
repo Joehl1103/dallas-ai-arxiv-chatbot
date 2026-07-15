@@ -1,11 +1,12 @@
 // app-nav.test.tsx
 //
 // AppNav is a hamburger button that opens a dropdown menu (Home/Chat/
-// Papers), per the "ArXiv RAG Chat Minimal" design. These tests lock the
+// Sources), per the "ArXiv RAG Chat Minimal" design. These tests lock the
 // interaction: closed by default, opens on click, marks the active route,
 // navigates on item click, and closes on an item click or an outside click.
 // Per issue #61, Home is now a live route ("/") — no more disabled "soon"
-// item — and Chat moved off the root path to "/chat".
+// item — and Chat moved off the root path to "/chat". Per issue #55, the
+// Papers/"/ingest" item was renamed to Sources/"/sources".
 
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -39,7 +40,7 @@ describe("AppNav", () => {
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   });
 
-  it("opens the menu with Home, Chat, and Papers items", async () => {
+  it("opens the menu with Home, Chat, and Sources items", async () => {
     render(<AppNav />, { wrapper: renderAppNav() });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
@@ -47,7 +48,7 @@ describe("AppNav", () => {
     expect(screen.getByRole("menuitem", { name: /home/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /chat/i })).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: /papers/i }),
+      screen.getByRole("menuitem", { name: /sources/i }),
     ).toBeInTheDocument();
   });
 
@@ -75,7 +76,7 @@ describe("AppNav", () => {
       "page",
     );
     expect(
-      screen.getByRole("menuitem", { name: /papers/i }),
+      screen.getByRole("menuitem", { name: /sources/i }),
     ).not.toHaveAttribute("aria-current", "page");
   });
 
@@ -89,11 +90,11 @@ describe("AppNav", () => {
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   });
 
-  it("navigates to /ingest when Papers is clicked and closes the menu", async () => {
+  it("navigates to /sources when Sources is clicked and closes the menu", async () => {
     render(<AppNav />, { wrapper: renderAppNav(["/"]) });
 
     await userEvent.click(screen.getByRole("button", { name: /menu/i }));
-    await userEvent.click(screen.getByRole("menuitem", { name: /papers/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /sources/i }));
 
     // Menu closes after navigating.
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
