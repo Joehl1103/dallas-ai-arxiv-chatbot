@@ -82,3 +82,52 @@ def test_merge_dual_ingest_unions_indexed_and_intersects_skipped():
     assert merged["skipped_already_indexed"] == []
     assert merged["method_a"] is method_a
     assert merged["method_b"] is method_b
+
+
+def test_ingest_propagates_force_true_to_both_methods(client, monkeypatch):
+    """force=true must reach BOTH Method A and Method B, otherwise a forced
+    re-index would only refresh one collection."""
+    # Record the force flag each fake ingest function is called with.
+    forces: dict[str, bool] = {}
+
+    def fake_a(arxiv_ids, force=False):
+        forces["A"] = force
+        return {"requested": arxiv_ids, "indexed": [], "skipped_already_indexed": []}
+
+    def fake_b(arxiv_ids, force=False):
+        forces["B"] = force
+        return {"requested": arxiv_ids, "indexed": [], "skipped_already_indexed": []}
+
+    monkeypatch.setattr(main, "ingest_arxiv_ids", fake_a)
+    monkeypatch.setattr(main, "ingest_arxiv_ids_sentence_window", fake_b)
+
+    response = client.post(
+        "/ingest",
+        json={"arxiv_ids": ["2004.04906"], "force": True},
+    )
+
+    assert response.status_code == 200
+    # Both methods saw force=True — neither silently ran idempotent.
+    assert forces == {"A": True, "B": True}
+
+
+def test_merge_dual_ingest_takes_max_papers_loaded():
+    """papers_loaded is the max across methods, so a paper loaded by only one
+    method still counts. Values differ here so max is distinguishable from min."""
+    method_a = {"papers_loaded": 2}
+    method_b = {"papers_loaded": 5}
+    merged = main._merge_dual_ingest(method_a, method_b)
+    assert merged["papers_loaded"] == 5
+
+
+def test_merge_dual_ingest_falls_back_to_method_b_when_a_is_empty():
+    """When Method A returns no requested/vector_size (e.g. it was a no-op),
+    the merged envelope falls back to Method B's values rather than blanks."""
+    method_a: dict[str, object] = {}
+    method_b = {
+        "requested": ["2004.04906"],
+        "vector_size": 768,
+    }
+    merged = main._merge_dual_ingest(method_a, method_b)
+    assert merged["requested"] == ["2004.04906"]
+    assert merged["vector_size"] == 768
