@@ -55,14 +55,38 @@ export default function Composer({
         style={{ border: "none" }}
       />
 
-      {/* Action row: send button, right-aligned */}
-      <div className="flex justify-end pt-1">
+      {/* Action row: model-status pill on the left, send button pushed right */}
+      <div className="flex items-center pt-1" style={{ gap: "8px" }}>
+        {/* Model-status pill: green dot + model name, bordered box */}
+        <div
+          className="flex items-center border border-border text-muted-foreground"
+          style={{
+            height: "32px",
+            padding: "0 10px",
+            borderRadius: "8px",
+            fontSize: "12px",
+            gap: "6px",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: "7px",
+              height: "7px",
+              borderRadius: "50%",
+              background: "#22c55e",
+            }}
+          />
+          qwen2.5:7b
+        </div>
+
         <Button
           variant="default"
           size="icon"
           onClick={submit}
           disabled={!canSend}
           aria-label="Send message"
+          style={{ marginLeft: "auto" }}
         >
           ↑
         </Button>
