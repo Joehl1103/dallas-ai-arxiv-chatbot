@@ -10,8 +10,7 @@
 // marker carrying its number. The component renders "text" as-is and "citation"
 // as a badge that opens source `n`.
 export type CitationSegment =
-  | { kind: "text"; value: string }
-  | { kind: "citation"; n: number };
+  { kind: "text"; value: string } | { kind: "citation"; n: number };
 
 // Matches a bracketed run of one or more digits, e.g. "[1]" or "[12]". The
 // capture group holds just the digits so we can turn them into a number.

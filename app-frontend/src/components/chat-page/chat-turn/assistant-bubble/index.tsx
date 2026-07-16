@@ -2,20 +2,25 @@
 
 import AssistantAvatar from "./assistant-avatar";
 import TypingIndicator from "./typing-indicator";
+import AnswerText from "./answer-text";
 import Sources from "./sources";
 import { Button } from "@/components/ui/button";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, Source } from "@/lib/types";
 
 /**
  * A single assistant bubble row: avatar left + card right.
  * Shows an inline error message and Retry button when status is "error".
+ * `onOpenSource` is forwarded to the citation chips and the Sources section so
+ * either can open the page-level docked source panel.
  */
 export default function AssistantBubble({
   message,
   onRetry,
+  onOpenSource,
 }: {
   message: ChatMessage;
   onRetry: () => void;
+  onOpenSource: (source: Source) => void;
 }) {
   const isError = message.status === "error";
 
@@ -35,8 +40,17 @@ export default function AssistantBubble({
           whiteSpace: "pre-wrap",
         }}
       >
-        {/* Answer text, or the animated typing indicator while pending */}
-        {message.status === "pending" ? <TypingIndicator /> : message.content}
+        {/* Answer text (with inline [n] citation chips), or the animated
+            typing indicator while pending. */}
+        {message.status === "pending" ? (
+          <TypingIndicator />
+        ) : (
+          <AnswerText
+            content={message.content}
+            sources={message.sources}
+            onOpenSource={onOpenSource}
+          />
+        )}
 
         {/* Error state: inline message + Retry button */}
         {isError && (
@@ -50,8 +64,9 @@ export default function AssistantBubble({
           </div>
         )}
 
-        {/* Cited sources, if any accompanied this answer */}
-        <Sources sources={message.sources} />
+        {/* Cited sources, if any accompanied this answer: a collapsible
+            "Sources · n" section, collapsed by default. */}
+        <Sources sources={message.sources} onOpenSource={onOpenSource} />
       </div>
     </div>
   );
