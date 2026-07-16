@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; background: #09090b; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 8px; border: 3px solid transparent; background-clip: padding-box; }
+  textarea { font-family: inherit; }
+  a { color: #8fb0ff; text-decoration: none; }
+  a:hover { color: #c2d5ff; }
+  li::marker { color: #71717a; }
+  @keyframes panelIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+</style>
+</helmet>
+
+<template id="__bundler_thumbnail" data-bg-color="#09090b">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="800" fill="#09090b"/>
+    <rect x="430" y="300" width="340" height="120" rx="28" fill="#18181b" stroke="#27272a" stroke-width="3"/>
+    <text x="600" y="378" font-family="system-ui,sans-serif" font-size="92" font-weight="700" fill="#fafafa" text-anchor="middle">✦</text>
+    <text x="600" y="500" font-family="system-ui,sans-serif" font-size="46" font-weight="600" fill="#a1a1aa" text-anchor="middle">arxiv.chat</text>
+  </svg>
+</template>
+
+<div style="height:100vh;display:flex;flex-direction:column;background:#09090b;color:#fafafa;font-size:14px">
+
+  <!-- header -->
+  <div style="height:56px;flex:none;border-bottom:1px solid #27272a;display:flex;align-items:center;gap:10px;padding:0 18px">
+    <div style="width:28px;height:28px;border-radius:8px;background:#fafafa;color:#0a0a0a;display:flex;align-items:center;justify-content:center;font-size:15px">✦</div>
+    <div style="font-weight:600;font-size:14px">arxiv.chat</div>
+    <div style="margin-left:2px;font-size:11px;color:#a1a1aa">qwen2.5:7b · Ollama · Deep Agent</div>
+  </div>
+
+  <!-- body: chat + source panel -->
+  <div style="flex:1;min-height:0;display:flex">
+
+    <!-- chat column -->
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div style="flex:1;min-height:0;overflow-y:auto">
+        <div style="max-width:640px;margin:0 auto;width:100%;padding:20px;display:flex;flex-direction:column;gap:16px">
+
+          <!-- user turn -->
+          <div style="display:flex;justify-content:flex-end">
+            <div style="max-width:74%;background:#fafafa;color:#0a0a0a;padding:10px 14px;border-radius:16px 16px 4px 16px;font-size:14px;line-height:1.55">How does the Self-Rag framework differ from Dense Passage Retrieval (DPR)?</div>
+          </div>
+
+          <!-- assistant turn -->
+          <div style="display:flex;align-items:flex-start;gap:11px">
+            <div style="width:30px;height:30px;flex:none;border-radius:8px;background:#1c1c1f;border:1px solid #27272a;display:flex;align-items:center;justify-content:center;font-size:14px">✦</div>
+            <div style="max-width:82%;min-width:0;background:#18181b;border:1px solid #27272a;color:#fafafa;padding:12px 15px;border-radius:4px 14px 14px 14px;font-size:14px;line-height:1.65">
+
+              <div data-comment-anchor="fd49bc9359-div" style="display:flex;flex-direction:column;gap:13px">
+                <div>The Self-Rag framework differs from Dense Passage Retrieval (DPR) in several key aspects:</div>
+                <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:14px">
+                  <li>
+                    <span style="font-weight:600">Purpose and Mechanism:</span>
+                    <ul style="margin:8px 0 0;padding-left:18px">
+                      <li style="margin-bottom:8px"><strong>Self-Rag</strong> <a href="#" onClick="{{ cite.n3 }}" role="button" title="Open source 3" style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin:0 1px;border-radius:5px;background:rgba(37,99,235,.16);color:#8fb0ff;font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;position:relative;top:-1px;font-variant-numeric:tabular-nums" style-hover="background:rgba(37,99,235,.34);color:#c2d5ff">3</a><a href="#" onClick="{{ cite.n4 }}" role="button" title="Open source 4" style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin:0 1px;border-radius:5px;background:rgba(37,99,235,.16);color:#8fb0ff;font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;position:relative;top:-1px;font-variant-numeric:tabular-nums" style-hover="background:rgba(37,99,235,.34);color:#c2d5ff">4</a>: Focuses on enhancing the generation quality through self-reflective processes involving retrieval, critique, and generation. It uses reflection tokens to enable the model to decide whether retrieval is necessary for factual grounding, assess the relevance of retrieved information, and ensure that outputs are fully supported by evidence.</li>
+                      <li><strong>DPR</strong> <a href="#" onClick="{{ cite.n2 }}" role="button" title="Open source 2" style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin:0 1px;border-radius:5px;background:rgba(37,99,235,.16);color:#8fb0ff;font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;position:relative;top:-1px;font-variant-numeric:tabular-nums" style-hover="background:rgba(37,99,235,.34);color:#c2d5ff">2</a>: Primarily designed for open-domain question answering tasks, where it retrieves passages from a large corpus based on semantic relationships rather than just term-matching. DPR performs better than BM25 due to its ability to capture lexical variations or semantic connections.</li>
+                    </ul>
+                  </li>
+                  <li>
+                    <span style="font-weight:600">Performance and Metrics:</span>
+                    <ul style="margin:8px 0 0;padding-left:18px">
+                      <li style="margin-bottom:8px"><strong>Self-Rag</strong> <a href="#" onClick="{{ cite.n3 }}" role="button" title="Open source 3" style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin:0 1px;border-radius:5px;background:rgba(37,99,235,.16);color:#8fb0ff;font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;position:relative;top:-1px;font-variant-numeric:tabular-nums" style-hover="background:rgba(37,99,235,.34);color:#c2d5ff">3</a>: Demonstrates significant outperformance over larger pre-trained models (e.g., Llama2-FT 7b) and retrieval-augmented approaches like ChatGPT, with improvements in factual precision and citation accuracy across various tasks.</li>
+                      <li><strong>DPR</strong>: While it performs better than BM25 generally, the passage retrieval mechanisms differ qualitatively. DPR is more effective at capturing semantic relationships compared to term-matching methods.</li>
+                    </ul>
+                  </li>
+                  <li>
+                    <span style="font-weight:600">Training and Inference:</span>
+                    <ul style="margin:8px 0 0;padding-left:18px">
+                      <li style="margin-bottom:8px"><strong>Self-Rag</strong>: Incorporates reflection tokens during both training and inference phases to facilitate model customization, such as balancing citation precision with output completeness.</li>
+                      <li><strong>DPR</strong>: Focuses on efficient passage retrieval without explicit mechanisms for reflection or customizing behavior post-retrieval.</li>
+                    </ul>
+                  </li>
+                </ol>
+                <div>In summary, while DPR excels in retrieving relevant passages based on semantic understanding, Self-Rag leverages this retrieved knowledge through self-reflective processes to enhance the quality and verifiability of generated text.</div>
+              </div>
+
+              <!-- collapsible sources -->
+              <div style="margin-top:14px;border-top:1px solid #27272a;padding-top:10px">
+                <div onClick="{{ toggleSources }}" style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;margin:-4px -6px;padding:4px 6px;border-radius:8px" style-hover="background:#1f1f22">
+                  <span style="font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa">Sources</span>
+                  <span style="font-size:11px;color:#52525b">{{ sourceCount }}</span>
+                  <span style="margin-left:auto;font-size:11px;color:#a1a1aa">{{ sourcesToggleLabel }}</span>
+                  <span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;background:#232326;color:#a1a1aa;font-size:10px;line-height:1;transition:transform .18s ease;transform:{{ chevronTransform }}">▾</span>
+                </div>
+                <sc-if value="{{ sourcesOpen }}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;flex-direction:column;gap:1px;margin-top:8px">
+                    <sc-for list="{{ sources }}" as="s" hint-placeholder-count="5">
+                      <div onClick="{{ s.open }}" style="{{ s.rowStyle }}" style-hover="background:#1f1f22">
+                        <span style="flex:none;width:15px;padding-top:1px;font-size:11px;font-weight:500;color:#52525b;font-variant-numeric:tabular-nums">{{ s.n }}</span>
+                        <span style="min-width:0">
+                          <span style="display:block;font-size:12.5px;font-weight:500;line-height:1.35;color:#e4e4e7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.title }}</span>
+                          <span style="display:block;font-size:11px;color:#71717a;margin-top:2px">{{ s.section }}</span>
+                        </span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- composer -->
+      <div style="flex:none;padding:0 20px 12px">
+        <div style="max-width:640px;margin:0 auto">
+          <div style="border:1px solid #27272a;border-radius:14px;background:#18181b;padding:10px 12px">
+            <textarea placeholder="Ask about your papers…" rows="1" style="width:100%;border:none;outline:none;resize:none;background:transparent;color:#fafafa;font-size:14px;line-height:1.5;min-height:24px"></textarea>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+              <div style="display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #27272a;border-radius:8px;font-size:12px;color:#a1a1aa"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e"></span>qwen2.5:7b</div>
+              <button style="width:32px;height:32px;margin-left:auto;border:none;border-radius:8px;background:#fafafa;color:#0a0a0a;cursor:pointer;font-size:15px">↑</button>
+            </div>
+          </div>
+          <div style="text-align:center;font-size:11px;color:#a1a1aa;margin-top:8px">Answers are grounded in your ingested arXiv corpus · cite each claim as [n]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- source detail panel -->
+    <sc-if value="{{ panelOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="width:372px;flex:none;align-self:flex-start;max-height:100%;padding:14px 16px 14px 0;display:flex;animation:panelIn .2s cubic-bezier(.22,1,.36,1)">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;max-height:100%;border:1px solid #232326;border-radius:16px;background:rgba(24,24,27,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden">
+          <div style="flex:none;display:flex;align-items:flex-start;gap:11px;padding:15px 14px 13px 16px">
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
+                <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:5px;background:rgba(37,99,235,.16);color:#8fb0ff;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums">{{ panelN }}</span>
+                <span style="font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#52525b">Source</span>
+              </div>
+              <div style="font-size:13.5px;font-weight:600;line-height:1.35">{{ panelTitle }}</div>
+              <div style="font-size:12px;color:#a1a1aa;margin-top:2px">{{ panelSection }}</div>
+            </div>
+            <button onClick="{{ close }}" title="Close" style="width:26px;height:26px;flex:none;border:none;border-radius:7px;background:transparent;color:#71717a;cursor:pointer;font-size:15px" style-hover="background:#232326;color:#fafafa">×</button>
+          </div>
+          <div style="flex:1;min-height:0;overflow-y:auto;padding:0 16px 16px">
+            <div style="font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#71717a;margin-bottom:9px">Retrieved chunk</div>
+            <div style="font-family:'Geist Mono',ui-monospace,monospace;font-size:12.5px;line-height:1.75;color:#d4d4d8;white-space:pre-wrap">{{ panelChunk }}</div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+// This mockup pre-renders citation badges (cite.n2, cite.n3, cite.n4) with
+// explicit onClick handlers wired to fixed source numbers, for demo purposes
+// only. The production app instead uses parseCitations() from
+// app-frontend/src/lib/citations.ts to dynamically parse [n] markers out of
+// the answer string at render time — do not use this file's cite.nN pattern
+// as a reference for the real citation implementation.
+class Component extends DCLogic {
+  SOURCES = [
+    { n:1, title:'Self-Rag: Self-reflective Retrieval-Augmented Generation', section:'1 Introduction', dialogTitle:'Self-Rag: Self-reflective Retrieval augmented Generation',
+      chunk:'core. Figure 1: Overview of Self-Rag . Self-Rag learns to retrieve, critique, and generate text passages to enhance overall generation quality, factuality, and verifiability. Empirical results on six tasks, including reasoning and long-form generation, demonstrate that Self-Rag significantly outperforms pre-trained and instruction-tuned LLMs that have more parameters and widely adopted RAG approaches with higher citation accuracy. In particular, Self-Rag outperforms retrieval-augmented ChatGPT on four tasks, Llama2-chat (Touvron et al., 2023 ) and Alpaca (Dubois et al., 2023 ) on all tasks. Our analysis demonstrates the effectiveness of training and inference with reflection tokens for overall performance improvements as well as test-time model customizations (e.g., balancing the trade-off between citation previsions and completeness).' },
+    { n:2, title:'Dense Passage Retrieval for Open-Domain Question Answering', section:'5.3 Qualitative Analysis',
+      chunk:'we compare passages retrieved by DPR and BM25 on a sample of questions. DPR tends to retrieve passages that are lexically distinct from the question but semantically relevant, capturing synonyms and paraphrases that term-matching misses, whereas BM25 favors exact keyword overlap. On open-domain QA benchmarks DPR improves top-20 passage retrieval accuracy by 9%-19% absolute over BM25, and the resulting end-to-end QA accuracy establishes new state-of-the-art results on multiple datasets.' },
+    { n:3, title:'Self-Rag: Self-reflective Retrieval-Augmented Generation', section:'5 Results and Analysis',
+      chunk:'Table 2 reports results across six tasks. Self-Rag (7B and 13B) outperforms supervised fine-tuned LLMs as well as retrieval-augmented baselines in most settings, and notably surpasses ChatGPT and retrieval-augmented Llama2-chat on tasks requiring factual precision and citation accuracy. The gains hold across both short-form and long-form generation, showing that reflection tokens improve not only correctness but the proportion of statements that are actually supported by the cited evidence.' },
+    { n:4, title:'Self-Rag: Self-reflective Retrieval-Augmented Generation', section:'5 Results and Analysis',
+      chunk:'Ablations isolate the contribution of each reflection token. Removing the Retrieve token forces unconditional retrieval and degrades both efficiency and answer quality; removing the Critique tokens (ISREL, ISSUP, ISUSE) sharply lowers citation precision, confirming that self-critique during decoding is the main driver of verifiability. Adjusting the critique thresholds at inference time trades citation precision against output completeness without any retraining.' },
+    { n:5, title:'Self-Rag: Self-reflective Retrieval-Augmented Generation', section:'5.1 Main Results',
+      chunk:'On the main benchmarks Self-Rag consistently improves over standard RAG. Compared with a strong RAG baseline that retrieves a fixed number of passages for every query, Self-Rag decides when retrieval is warranted and critiques each retrieved segment, yielding higher factual accuracy at lower average retrieval cost. The 13B model closes much of the gap to far larger proprietary systems while remaining fully open and inspectable via its emitted reflection tokens.' },
+  ];
+  state = { open: null, sourcesOpen: true };
+  openSource(n){ this.setState({ open: n }); }
+  select = (n) => (e) => { if(e && e.preventDefault) e.preventDefault(); this.openSource(n); };
+  close = () => this.setState({ open: null });
+  toggleSources = () => this.setState(s => ({ sourcesOpen: !s.sourcesOpen }));
+  rowStyle(active){
+    return { display:'flex', gap:'10px', padding:'8px 9px', borderRadius:'8px', cursor:'pointer', background: active ? '#232326' : 'transparent' };
+  }
+  renderVals(){
+    const st = this.state;
+    const cur = this.SOURCES.find(s => s.n === st.open) || null;
+    return {
+      sources: this.SOURCES.map(s => ({ n:s.n, title:s.title, section:s.section, open:this.select(s.n), rowStyle:this.rowStyle(s.n===st.open) })),
+      sourceCount: this.SOURCES.length,
+      sourcesOpen: st.sourcesOpen,
+      toggleSources: this.toggleSources,
+      chevronTransform: st.sourcesOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+      sourcesToggleLabel: st.sourcesOpen ? 'Hide' : 'Show',
+      cite: { n2: this.select(2), n3: this.select(3), n4: this.select(4) },
+      panelOpen: !!cur,
+      panelN: cur ? cur.n : '',
+      panelTitle: cur ? (cur.dialogTitle || cur.title) : '',
+      panelSection: cur ? cur.section : '',
+      panelChunk: cur ? cur.chunk : '',
+      close: this.close,
+    };
+  }
+}
+</script>
+</body>
+</html>

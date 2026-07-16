@@ -1,15 +1,18 @@
 // chat-page/chat-footer.tsx
 
 /**
- * Footer: one-line centered muted disclaimer.
+ * Footer: one-line centered muted grounding hint, directly below the
+ * composer card (mirrors the mockup's hint line inside the composer's
+ * outer wrapper).
  */
 export default function ChatFooter() {
   return (
     <p
-      className="py-2 text-center text-muted-foreground"
+      className="mt-2 text-center text-muted-foreground"
       style={{ fontSize: "11px" }}
     >
-      Demo · responses are generated over a seeded corpus
+      Answers are grounded in your ingested arXiv corpus · cite each claim as
+      [n]
     </p>
   );
 }

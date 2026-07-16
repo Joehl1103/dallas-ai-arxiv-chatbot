@@ -1,31 +1,44 @@
 // chat-page/chat-header.tsx
 
 import AppNav from "@/components/app-nav";
+import { MODEL_NAME } from "@/lib/constants";
 
 /**
- * Static header: the hamburger nav on the left, title + subtitle centered
- * absolutely (per the design), 56 px tall with a bottom border. Text is
- * presentational demo text — no wiring needed.
+ * Static header: a left-aligned logo badge + wordmark + model line, 56 px
+ * tall with a bottom border. AppNav (hamburger menu + theme toggle) is
+ * pushed to the far right via margin-left: auto so navigation stays
+ * reachable without disturbing the mockup's left-aligned brand block.
  */
 export default function ChatHeader() {
   return (
-    <header className="relative flex h-14 shrink-0 items-center border-b border-border px-[18px]">
-      <AppNav />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 max-w-[60%] -translate-x-1/2 -translate-y-1/2 text-center">
-        {/* Title: 15px/600, truncates */}
-        <p
-          className="truncate font-semibold leading-tight"
-          style={{ fontSize: "15px" }}
-        >
-          arXiv chat
-        </p>
-        {/* Subtitle: 11px, muted */}
-        <p
-          className="text-muted-foreground leading-tight"
-          style={{ fontSize: "11px" }}
-        >
-          retrieval-grounded reading
-        </p>
+    <header
+      className="flex h-14 shrink-0 items-center border-b border-border"
+      style={{ gap: "10px", padding: "0 18px" }}
+    >
+      {/* Logo badge: 28x28 rounded square, primary background, centered glyph */}
+      <div
+        className="flex shrink-0 items-center justify-center rounded-[8px] bg-primary text-primary-foreground"
+        style={{ width: "28px", height: "28px", fontSize: "15px" }}
+        aria-hidden="true"
+      >
+        ✦
+      </div>
+
+      {/* Wordmark: 14px/600 */}
+      <p className="font-semibold" style={{ fontSize: "14px" }}>
+        arxiv.chat
+      </p>
+
+      {/* Model line: 11px, muted, small left gap from the wordmark */}
+      <p
+        className="text-muted-foreground"
+        style={{ fontSize: "11px", marginLeft: "2px" }}
+      >
+        {MODEL_NAME} · Ollama · Deep Agent
+      </p>
+
+      <div style={{ marginLeft: "auto" }}>
+        <AppNav />
       </div>
     </header>
   );

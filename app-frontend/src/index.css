@@ -40,6 +40,24 @@
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "Geist Mono", ui-monospace, monospace;
+  /* Slide-in used by the docked source panel (source-panel.tsx, issue #73).
+     Registering it here makes the `animate-panel-in` utility available and
+     keeps the keyframes tree-shakeable — Tailwind only emits them into the
+     bundle when `animate-panel-in` is actually referenced in markup. */
+  --animate-panel-in: panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Keyframes for the docked source panel's entrance: fade in from a small
+     rightward offset. Paired with --animate-panel-in above. */
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 :root {
@@ -132,6 +150,17 @@
   to {
     background-position: -200% 0;
   }
+}
+
+/* ─── Source panel + citation chip tokens ──────────────────────────────────
+   Shared visual tokens for the citation chip (inline [n] badge and the
+   source panel's number badge, issue #73) and the docked panel's
+   frosted-glass background, so both surfaces stay in sync. */
+:root {
+  --citation-chip-bg: rgba(37, 99, 235, 0.16);
+  --citation-chip-fg: #8fb0ff;
+  --source-panel-glass-bg: rgba(24, 24, 27, 0.72);
+  --source-panel-glass-blur: blur(12px);
 }
 
 .status-shimmer {
