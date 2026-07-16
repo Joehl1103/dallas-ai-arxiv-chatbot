@@ -73,6 +73,24 @@ describe("useCorpus", () => {
     expect(result.current.papers).toEqual([]);
   });
 
+  it("clears isLoading when a fetch is aborted, instead of leaving it stuck true", async () => {
+    // Simulate fetchCorpus rejecting with an AbortError, the same shape the
+    // browser's fetch throws when its AbortSignal fires (e.g. a component
+    // unmounting mid-request). isLoading must still settle to false so a
+    // later call to the same hook instance isn't permanently stuck loading.
+    vi.spyOn(api, "fetchCorpus").mockRejectedValue(
+      new DOMException("The operation was aborted.", "AbortError"),
+    );
+
+    const { result } = renderHook(() => useCorpus());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(result.current.papers).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
   it("refetch() re-runs fetchCorpus and can recover from a prior error", async () => {
     vi.spyOn(api, "fetchCorpus")
       .mockRejectedValueOnce(new Error("boom"))

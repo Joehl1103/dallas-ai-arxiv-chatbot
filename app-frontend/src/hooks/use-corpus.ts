@@ -29,6 +29,9 @@ export function useCorpus() {
       setIsLoading(false);
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === "AbortError") {
+        // The unmount cleanup below aborts on purpose; still clear loading
+        // so a later call on the same hook instance never gets stuck.
+        setIsLoading(false);
         return;
       }
       const asError =
