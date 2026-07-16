@@ -29,6 +29,30 @@ function sendAgentError(
   response.status(502).json(body);
 }
 
+// The agent service returns 409 specifically when the Qdrant "papers"
+// collection has never been ingested (distinct from a 502 upstream failure).
+// The frontend needs a stable, chat-renderable message pointing the user at
+// the Sources page — a location the agent service can't know about — so the
+// backend owns this wording rather than forwarding the agent's raw `detail`.
+const EMPTY_CORPUS_MESSAGE =
+  "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.";
+
+// True when the agent's error means "no papers ingested yet" (HTTP 409).
+// Kept as a small named check so the chat handler's catch block reads as a
+// clear if/else rather than an inline status comparison.
+function isEmptyCorpusError(error: AgentServiceError): boolean {
+  return error.status === 409;
+}
+
+// Respond with the distinct empty-corpus error: HTTP 409 and a specific,
+// user-facing message. Deliberately bypasses sendAgentError — this is not
+// the generic "upstream agent failed" case, so it must not get folded into
+// the 502 + ingest-hint path used for 5xx/network failures.
+function sendEmptyCorpusError(response: Response) {
+  const body: ErrorResponse = { error: EMPTY_CORPUS_MESSAGE };
+  response.status(409).json(body);
+}
+
 // Handle an error that isn't an AgentServiceError — a bug or an unexpected
 // runtime failure. Log it server-side and return a generic JSON 500, so API
 // clients still get the JSON ErrorResponse shape rather than the HTML page
@@ -79,6 +103,12 @@ export function createApp(deps: AppDeps): Express {
       result = await agentClient.ask({ query });
     } catch (error) {
       if (error instanceof AgentServiceError) {
+        // Check the empty-corpus case first — it needs a distinct 409 with
+        // a specific message, not the generic 502 upstream-failure path.
+        if (isEmptyCorpusError(error)) {
+          sendEmptyCorpusError(response);
+          return;
+        }
         sendAgentError(response, error, true);
         return;
       }

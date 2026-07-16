@@ -202,6 +202,32 @@ describe("backend routes", () => {
       expect(response.body.hint).toMatch(/ingest/);
     });
 
+    test("maps an agent 409 (empty corpus) to a distinct 409 with a specific message, not the generic 502 hint path", async () => {
+      const { app } = buildApp({
+        async ask() {
+          throw new AgentServiceError(
+            "agent service responded 409 on /ask: No papers are ingested yet. Ingest the corpus before asking questions.",
+            409,
+          );
+        },
+      });
+      const response = await request(app)
+        .post("/api/chat")
+        .send({ query: "hi" });
+
+      // Distinct status from the generic 502 upstream-failure path.
+      expect(response.status).toBe(409);
+      // The backend owns this wording (it references the frontend's Sources
+      // page, which the agent service has no knowledge of) rather than
+      // passing the agent's raw `detail` text straight through.
+      expect(response.body).toEqual({
+        error:
+          "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+      });
+      // Must not carry the generic 502 hint field at all.
+      expect(response.body.hint).toBeUndefined();
+    });
+
     test("omits the hint on an agent 4xx — not an ingestion problem", async () => {
       const { app } = buildApp({
         async ask() {
