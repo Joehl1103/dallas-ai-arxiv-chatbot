@@ -17,6 +17,19 @@ COLLECTION_SENTENCE_WINDOW = "papers_sentence_window"
 VECTOR_DB_PATH = "./qdrant_data"
 
 
+class EmptyCorpusError(RuntimeError):
+    """Raised when a search is attempted against a Qdrant collection that
+    does not exist yet — i.e. no papers have ever been ingested.
+
+    This is a semantic "nothing to search" signal, distinct from a normal
+    zero-hit search (an existing-but-empty collection just returns no
+    chunks, which is not an error). Callers (ultimately POST /ask in
+    app/main.py) are expected to map this to a client-facing "ingest the
+    corpus first" response rather than letting the raw Qdrant
+    "Collection not found" error surface as an opaque 500.
+    """
+
+
 @lru_cache(maxsize=1)
 def get_qdrant_client() -> QdrantClient:
     return QdrantClient(path=VECTOR_DB_PATH)
@@ -149,6 +162,13 @@ def search_chunks(
     if limit <= 0:
         return []
 
+    client = get_qdrant_client()
+    if not client.collection_exists(collection_name):
+        # Nothing has ever been ingested — fail with a clear, semantic
+        # error instead of letting query_points blow up with a raw
+        # "Collection not found" ValueError deep in the Qdrant client.
+        raise EmptyCorpusError(f"Collection {collection_name} has no ingested papers.")
+
     query_filter: Filter | None = None
     if arxiv_id:
         query_filter = Filter(
@@ -160,7 +180,6 @@ def search_chunks(
             ]
         )
 
-    client = get_qdrant_client()
     response = client.query_points(
         collection_name=collection_name,
         query=query_vector,

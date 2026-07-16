@@ -14,12 +14,17 @@ Contract under test:
   - If ask_via_graph raises AgentSkippedRagError, POST /ask responds with
     HTTP 502 and a clear detail message (no silent fallback to
     answer_question).
+  - If ask_via_graph raises EmptyCorpusError (issue #86 — no papers ever
+    ingested), POST /ask responds with HTTP 409 and a distinct detail
+    message. This is a separate signal from the 502 case above: 502 means
+    "the agent misbehaved", 409 means "there's nothing to search yet".
 """
 from __future__ import annotations
 
 from app import main
 from app.agents.qa import AskResult
 from agentic_rag.invoke import AgentSkippedRagError
+from app.vectorstore import EmptyCorpusError
 
 
 def test_ask_returns_graph_result_on_success(client, monkeypatch):
@@ -73,3 +78,20 @@ def test_ask_returns_502_when_agent_skips_rag_tool(client, monkeypatch):
     assert response.status_code == 502
     detail = response.json()["detail"]
     assert "agent" in detail.lower() or "rag" in detail.lower()
+
+
+def test_ask_returns_409_when_corpus_is_empty(client, monkeypatch):
+    """EmptyCorpusError must surface as a 409 with a distinct detail message
+    — separate from the 502 AgentSkippedRagError case above. A 409 means
+    "ingest first", not "the agent misbehaved"."""
+
+    def raise_empty_corpus(query, *, k, arxiv_id):
+        raise EmptyCorpusError("Collection papers has no ingested papers.")
+
+    monkeypatch.setattr(main, "ask_via_graph", raise_empty_corpus)
+
+    response = client.post("/ask", json={"query": "How is DPR trained?"})
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert "ingest" in detail.lower()
