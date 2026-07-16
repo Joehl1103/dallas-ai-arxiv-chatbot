@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ArXivRAG Demo — Full Method A vs B Answers</title>
+<style>
+:root { --bg:#0a0d11; --slide:#1a222c; --ink:#e8eef4; --muted:#8b9aab; --line:#2c3848; --a:#3d8bfd; --b:#2fbf71; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); padding:32px 24px 80px; }
+.doc-title { max-width:1400px; margin:0 auto 8px; font-size:22px; }
+.doc-note { max-width:1400px; margin:0 auto 28px; color:var(--muted); font-size:14px; line-height:1.5; }
+.slide { width:1400px; min-height:720px; margin:0 auto 40px; background:var(--slide); border:1px solid var(--line); padding:28px 32px; }
+.card-slide { width:900px; margin:0 auto 36px; background:var(--slide); border:1px solid var(--line); padding:28px 32px; }
+.slide-label { float:right; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+.qid { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.pill { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; padding:4px 10px; border-radius:3px; border:1px solid var(--line); color:var(--muted); }
+.pill.broad { border-color:var(--a); color:var(--a); }
+.pill.boundary { border-color:var(--b); color:var(--b); }
+.pill.win-a { background:rgba(61,139,253,.2); color:var(--a); border-color:transparent; }
+.pill.win-b { background:rgba(47,191,113,.2); color:var(--b); border-color:transparent; }
+.question { clear:both; font-size:18px; font-weight:600; line-height:1.35; margin:0 0 16px; }
+.q-small { font-size:15px; font-weight:600; line-height:1.4; margin:8px 0 12px; color:var(--ink); }
+.cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.col { background:#121820; border:1px solid var(--line); border-radius:4px; padding:16px 18px; min-height:480px; }
+.col.winner.a { border-color:var(--a); }
+.col.winner.b { border-color:var(--b); }
+.method { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+.col.winner.a .method { color:var(--a); }
+.col.winner.b .method { color:var(--b); }
+.col:not(.winner) .method { color:var(--muted); }
+.meta { font-size:12px; color:var(--muted); margin-bottom:12px; font-variant-numeric:tabular-nums; }
+.answer { font-size:13.5px; line-height:1.45; color:var(--ink); }
+.answer.full { font-size:15px; line-height:1.5; }
+.answer h4 { margin:12px 0 6px; font-size:14px; color:var(--ink); }
+.answer p { margin:0 0 8px; }
+.answer ul { margin:0 0 10px 18px; padding:0; }
+.answer li { margin:0 0 4px; }
+.card-head { display:flex; gap:8px; flex-wrap:wrap; }
+h2.section { max-width:1400px; margin:48px auto 16px; font-size:18px; color:var(--muted); font-weight:600; }
+</style>
+</head>
+<body>
+<h1 class="doc-title">Full LLM answers — Method A vs Method B</h1>
+<p class="doc-note">
+  These are the <strong>complete generated answers</strong> (not truncated previews).
+  <strong>Side-by-side frames</strong> below are for comparison screenshots.
+  <strong>Single-method cards</strong> further down are easier to paste one answer at a time into PPT.
+  Regenerated live from the same demo suite questions.
+</p>
+<h2 class="section">Side-by-side (A | B)</h2>
+
+  <section class="slide" id="ans-D1">
+    <span class="slide-label">Answer slide · D1</span>
+    <div class="qid">
+      <span class="pill broad">broad</span>
+      <span class="pill">D1</span>
+      <span class="pill win-a">Suite winner: Method A</span>
+    </div>
+    <p class="question">Compare how DPR and RAG approach open-domain question answering across problem statement, retrieval, and reported results.</p>
+    <div class="cols">
+      <div class="col winner a">
+        <div class="method">Method A · Naive RAG · WIN</div>
+        <div class="meta">Top score 0.786 · Sources 5 · Judge G/C/A 0.8/1.0/1.0 · Σ 2.8</div>
+        <div class="answer"><h4>Problem Statement</h4>
+<br/>
+<p>Both DPR [3] and RAG [1] address the task of open-domain question answering (QA). The key difference lies in their approaches to addressing this problem:</p>
+<br/>
+<ul>
+<li>**RAG** [1]: Treats questions and answers as input-output text pairs, training by directly minimizing the negative log-likelihood of answers. It aims to generate answers using a combination of retrieval and generation components.</li>
+<li>**DPR** [3]: Focuses on dense passage retrieval for open-domain QA, where a context retriever selects relevant passages from large document collections based on dense vector representations.</li>
+</ul>
+<br/>
+<h4>Retrieval</h4>
+<br/>
+<p>The retrieval strategies employed by DPR and RAG are different:</p>
+<br/>
+<ul>
+<li>**DPR** [3]: Uses dense passage retrieval with dual-encoder models to select relevant documents. It leverages dense vector representations for efficient keyword matching.</li>
+<li>**RAG** [1]: Initializes its retriever using DPR&#x27;s retriever, which is based on BERT-based cross-encoders and re-rankers. However, RAG demonstrates that neither a re-ranker nor an extractive reader are necessary for state-of-the-art performance.</li>
+</ul>
+<br/>
+<h4>Reported Results</h4>
+<br/>
+<p>In terms of reported results:</p>
+<br/>
+<ul>
+<li>**RAG** [1]: Sets new state-of-the-art (SOTA) performance on four open-domain QA tasks without the need for specialized pre-training techniques like &quot;salient span masking.&quot;</li>
+<li>**DPR** [3, 5]: While DPR shows strong performance in retrieval, its approach to generating answers relies more on extractive readers or re-rankers.</li>
+</ul>
+<br/>
+<h4>Comparison</h4>
+<br/>
+<ul>
+<li>**Combination of Retrieval and Generation**: RAG combines the strengths of both closed-book (parametric only) approaches and open-book retrieval-based systems. It leverages dense passage retrieval but integrates generation capabilities to produce complete, contextually appropriate answers.</li>
+</ul>
+<br/>
+<ul>
+<li>**Simplicity vs. Complexity**: DPR relies on dense vector representations for efficient keyword matching, whereas RAG offers a simpler framework by combining direct answer generation with effective retrieval.</li>
+</ul>
+<br/>
+<p>In summary, while both DPR and RAG tackle open-domain QA through different strategies, RAG demonstrates superior performance by integrating generation into the retrieval process, making it a more comprehensive solution.</p></div>
+      </div>
+      <div class="col">
+        <div class="method">Method B · Sentence-window</div>
+        <div class="meta">Top score 0.784 · Sources 5 · Judge G/C/A 0.8/0.7/1.0 · Σ 2.5</div>
+        <div class="answer"><h4>Problem Statement</h4>
+<br/>
+<p>Both DPR [2] and RAG [1, 3] address open-domain question answering (QA), but they approach the problem in different ways. Specifically, DPR focuses on dense passage retrieval for QA, while RAG combines generation flexibility with retrieval-based approaches to handle knowledge-intensive tasks like Jeopardy question generation [1].</p>
+<br/>
+<h4>Retrieval</h4>
+<br/>
+<ul>
+<li>**DPR**: DPR uses a BERT-based &quot;cross-encoder&quot; to re-rank documents and an extractive reader [3]. It leverages dense passage retrieval supervision on datasets such as Natural Questions and TriviaQA. The method relies on a complex dual-encoder framework that involves both ranking and extracting relevant passages.</li>
+</ul>
+<br/>
+<ul>
+<li>**RAG**: RAG starts by initializing its retriever using DPR&#x27;s retriever, indicating that it benefits from pre-existing dense retrieval capabilities [3]. However, unlike DPR which uses a re-ranker and extractive reader for final answers, RAG shows promising results without these components. This suggests that simpler or less resource-intensive methods might be sufficient for achieving state-of-the-art performance in open-domain QA.</li>
+</ul>
+<br/>
+<h4>Reported Results</h4>
+<br/>
+<ul>
+<li>**DPR**: The paper [2] reports improved retrieval performance leading to new state-of-the-art results on multiple open-domain question answering benchmarks. However, it emphasizes the critical ingredients needed for successful dense retriever training and highlights that more complex model frameworks or similarity functions may not add significant value.</li>
+</ul>
+<br/>
+<ul>
+<li>**RAG**: RAG demonstrates strong performance in open-domain QA without relying on specialized pre-training methods like salient span masking [3]. It outperforms systems such as REALM and T5+SSM, showing that hybrid approaches combining generation with retrieval can achieve state-of-the-art results efficiently. Additionally, the RAG model’s retrieval component is validated for its effectiveness, and updates to this component can be performed without requiring retraining.</li>
+</ul>
+<br/>
+<h4>Summary</h4>
+<br/>
+<p>In summary, DPR focuses on dense passage retrieval using a complex dual-encoder framework, while RAG integrates retrieval capabilities with parametric generation in a hybrid approach that shows competitive performance even when simpler methods are used. Both systems aim for improved open-domain QA, but they differ in their reliance on specialized components and the complexity of their underlying architectures.</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="slide" id="ans-D2">
+    <span class="slide-label">Answer slide · D2</span>
+    <div class="qid">
+      <span class="pill broad">broad</span>
+      <span class="pill">D2</span>
+      <span class="pill win-a">Suite winner: Method A</span>
+    </div>
+    <p class="question">What problems do dense passage retrieval and retrieval-augmented generation papers address, and how do their overall approaches differ?</p>
+    <div class="cols">
+      <div class="col winner a">
+        <div class="method">Method A · Naive RAG · WIN</div>
+        <div class="meta">Top score 0.736 · Sources 5 · Judge G/C/A 0.8/0.0/1.0 · Σ 1.8</div>
+        <div class="answer"><p>Dense passage retrieval and retrieval-augmented generation papers primarily address improving the efficiency and effectiveness of retrieving relevant passages for open-domain question answering tasks [2, 3]. Dense passage retrieval focuses on indexing a large number of text passages into a low-dimensional space where they can be efficiently retrieved based on query relevance. The overall approach in dense passage retrieval involves training models to learn dense vector representations that capture semantic similarities between questions and passages without requiring exact token matching [1, 4].</p>
+<br/>
+<p>In contrast, retrieval-augmented generation papers aim to leverage the efficiency of traditional sparse vector retrieval methods like BM25 while enhancing their performance by integrating them with generative models. This approach often skips passage retrieval altogether, opting instead to directly encode candidate answer phrases as vectors for retrieval [4, 5]. By doing so, these papers attempt to bridge the gap between the high precision of dense retrieval and the broader applicability and efficiency of sparse vector methods.</p>
+<br/>
+<p>The key differences in their approaches lie in the nature of the models used—dense passage retrievers employ discriminatively trained encoders to generate dense vectors for questions and passages [1], while retrieval-augmented generation may use a combination of BM25 scores with generative model outputs or directly encode answer phrases as vectors for retrieval, potentially bypassing traditional passage retrieval steps entirely [4, 5].</p></div>
+      </div>
+      <div class="col">
+        <div class="method">Method B · Sentence-window</div>
+        <div class="meta">Top score 0.78 · Sources 5 · Judge G/C/A 0.5/0.0/0.8 · Σ 1.3</div>
+        <div class="answer"><p>Dense passage retrieval papers address the challenge of efficiently retrieving relevant passages from large document collections to answer open-domain questions. The key approach involves mapping both text passages and input questions into a low-dimensional continuous space using dual encoders, allowing for fast nearest-neighbor search at runtime [2].</p>
+<br/>
+<p>In contrast, traditional sparse retrieval methods often rely on inverted indexes and keyword matching, which may not capture semantic similarities as effectively as dense representations [4]. Dense passage retrieval can outperform these methods by leveraging advanced encoder architectures and similarity functions to improve the relevance of retrieved passages [3].</p>
+<br/>
+<p>The overall approaches differ in several ways:</p>
+<ul>
+<li>**Encoding Method**: Sparse retrievers typically use simpler encoding techniques or term frequency–inverse document frequency (TF-IDF) based methods, while dense retrievers employ neural networks like BERT-based encoders to create dense vector representations.</li>
+<li>**Efficiency and Scalability**: Dense retrieval is designed to handle large-scale datasets more efficiently than traditional sparse methods due to its ability to scale with modern indexing techniques [3].</li>
+<li>**Learning Objective**: Traditional approaches often focus on lexical match, whereas dense retrieval aims for semantic similarity through complex model training regimes that include negative sampling and specific learning rates [1].</li>
+</ul>
+<br/>
+<p>These differences highlight how dense passage retrieval offers a promising alternative to traditional information retrieval methods in open-domain question answering systems.</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="slide" id="ans-D3">
+    <span class="slide-label">Answer slide · D3</span>
+    <div class="qid">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D3</span>
+      <span class="pill win-a">Suite winner: Method A</span>
+    </div>
+    <p class="question">In the DPR introduction, what concrete question-and-context example (including the Lord of the Rings villain) do the authors use to show that dense encodings can match synonyms or paraphrases that share no tokens?</p>
+    <div class="cols">
+      <div class="col winner a">
+        <div class="method">Method A · Naive RAG · WIN</div>
+        <div class="meta">Top score 0.793 · Sources 5 · Judge G/C/A 1.0/1.0/1.0 · Σ 3.0</div>
+        <div class="answer"><p>In the introduction of the paper [1], the authors provide an example to illustrate how dense encodings can match synonyms or paraphrases that share no tokens. They use the question &quot;Who is the bad guy in lord of the rings?&quot; and mention that this can be answered from the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; The authors state that a term-based system would struggle to retrieve this relevant context, whereas a dense retrieval system could better match &quot;bad guy&quot; with &quot;villain&quot; [1].</p></div>
+      </div>
+      <div class="col">
+        <div class="method">Method B · Sentence-window</div>
+        <div class="meta">Top score 0.76 · Sources 5 · Judge G/C/A 1.0/1.0/1.0 · Σ 3.0</div>
+        <div class="answer"><p>The authors use the example of the question &quot;Who is the bad guy in lord of the rings?&quot; (cited from [2], [5]) and the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; to illustrate that dense encodings can match synonyms or paraphrases that share no tokens. Specifically, they explain how a term-based system might struggle to retrieve this context because it does not contain the token &quot;villain,&quot; whereas a dense retrieval system would be able to better match &quot;bad guy&quot; with &quot;villain.&quot;</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="slide" id="ans-D4">
+    <span class="slide-label">Answer slide · D4</span>
+    <div class="qid">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D4</span>
+      <span class="pill win-b">Suite winner: Method B</span>
+    </div>
+    <p class="question">In DPR in-batch negative training, what happens to accuracy as batch size grows, and what do the authors find when adding a single BM25 hard-negative passage that does not contain the answer?</p>
+    <div class="cols">
+      <div class="col">
+        <div class="method">Method A · Naive RAG</div>
+        <div class="meta">Top score 0.835 · Sources 5 · Judge G/C/A 0.8/1.0/0.8 · Σ 2.6</div>
+        <div class="answer"><p>In DPR in-batch negative training, accuracy improves consistently as the batch size grows [1]. The authors find that adding a single BM25 hard-negative passage, which does not contain the answer string but has high BM25 scores given the question, significantly improves the result. However, adding two such BM25 negatives does not provide further improvement [1].</p>
+<br/>
+<p>Specifically, in Table 3 of the paper, the addition of one BM25 negative (G.+BM25 (1)) leads to substantial improvements in top-5, top-20, and top-100 retrieval accuracy compared to using only gold negatives. The results are further improved when combining both types of negatives (gold and BM25), but adding a second BM25 negative does not offer additional benefits [1].</p>
+<br/>
+<p>The key differences noted by the authors include:</p>
+<ul>
+<li>Using similar configurations like 7 gold negative passages in their experiments, in-batch negative training significantly enhances the retrieval accuracy.</li>
+<li>The use of BM25 negatives as an additional type of negative passage improves the results substantially when used alone or combined with gold negatives.</li>
+</ul>
+<br/>
+<p>Overall, these findings suggest that while increasing batch size is beneficial for model performance, carefully selecting and incorporating hard negatives like BM25 can provide significant enhancements in specific contexts.</p></div>
+      </div>
+      <div class="col winner b">
+        <div class="method">Method B · Sentence-window · WIN</div>
+        <div class="meta">Top score 0.88 · Sources 5 · Judge G/C/A 1.0/0.8/1.0 · Σ 2.8</div>
+        <div class="answer"><p>In DPR in-batch negative training, accuracy consistently improves as the batch size grows [5]. The authors find that adding a single BM25 hard-negative passage that does not contain the answer string improves the results substantially compared to using only gold (positive) passages or random negatives [2]. However, adding two such BM25 hard negatives does not provide additional improvement [2].</p>
+<br/>
+<p>Table 3 from the context shows that incorporating one BM25 negative with in-batch training increases top-100 accuracy to 84.9%, while using two BM25 negatives only achieves 84.0% for a batch size of 127+128 questions [3].</p></div>
+      </div>
+    </div>
+  </section>
+<h2 class="section">Single-method cards (easier for PPT)</h2>
+
+  <section class="card-slide" id="D1-A">
+    <div class="card-head">
+      <span class="pill broad">broad</span>
+      <span class="pill">D1</span>
+      <span class="pill win-a">Method A · Naive RAG WIN</span>
+    </div>
+    <p class="q-small">Compare how DPR and RAG approach open-domain question answering across problem statement, retrieval, and reported results.</p>
+    <div class="meta">Top score 0.786 · 5 sources</div>
+    <div class="answer full"><h4>Problem Statement</h4>
+<br/>
+<p>Both DPR [3] and RAG [1] address the task of open-domain question answering (QA). The key difference lies in their approaches to addressing this problem:</p>
+<br/>
+<ul>
+<li>**RAG** [1]: Treats questions and answers as input-output text pairs, training by directly minimizing the negative log-likelihood of answers. It aims to generate answers using a combination of retrieval and generation components.</li>
+<li>**DPR** [3]: Focuses on dense passage retrieval for open-domain QA, where a context retriever selects relevant passages from large document collections based on dense vector representations.</li>
+</ul>
+<br/>
+<h4>Retrieval</h4>
+<br/>
+<p>The retrieval strategies employed by DPR and RAG are different:</p>
+<br/>
+<ul>
+<li>**DPR** [3]: Uses dense passage retrieval with dual-encoder models to select relevant documents. It leverages dense vector representations for efficient keyword matching.</li>
+<li>**RAG** [1]: Initializes its retriever using DPR&#x27;s retriever, which is based on BERT-based cross-encoders and re-rankers. However, RAG demonstrates that neither a re-ranker nor an extractive reader are necessary for state-of-the-art performance.</li>
+</ul>
+<br/>
+<h4>Reported Results</h4>
+<br/>
+<p>In terms of reported results:</p>
+<br/>
+<ul>
+<li>**RAG** [1]: Sets new state-of-the-art (SOTA) performance on four open-domain QA tasks without the need for specialized pre-training techniques like &quot;salient span masking.&quot;</li>
+<li>**DPR** [3, 5]: While DPR shows strong performance in retrieval, its approach to generating answers relies more on extractive readers or re-rankers.</li>
+</ul>
+<br/>
+<h4>Comparison</h4>
+<br/>
+<ul>
+<li>**Combination of Retrieval and Generation**: RAG combines the strengths of both closed-book (parametric only) approaches and open-book retrieval-based systems. It leverages dense passage retrieval but integrates generation capabilities to produce complete, contextually appropriate answers.</li>
+</ul>
+<br/>
+<ul>
+<li>**Simplicity vs. Complexity**: DPR relies on dense vector representations for efficient keyword matching, whereas RAG offers a simpler framework by combining direct answer generation with effective retrieval.</li>
+</ul>
+<br/>
+<p>In summary, while both DPR and RAG tackle open-domain QA through different strategies, RAG demonstrates superior performance by integrating generation into the retrieval process, making it a more comprehensive solution.</p></div>
+  </section>
+  <section class="card-slide" id="D1-B">
+    <div class="card-head">
+      <span class="pill broad">broad</span>
+      <span class="pill">D1</span>
+      <span class="pill win-b">Method B · Sentence-window</span>
+    </div>
+    <p class="q-small">Compare how DPR and RAG approach open-domain question answering across problem statement, retrieval, and reported results.</p>
+    <div class="meta">Top score 0.784 · 5 sources</div>
+    <div class="answer full"><h4>Problem Statement</h4>
+<br/>
+<p>Both DPR [2] and RAG [1, 3] address open-domain question answering (QA), but they approach the problem in different ways. Specifically, DPR focuses on dense passage retrieval for QA, while RAG combines generation flexibility with retrieval-based approaches to handle knowledge-intensive tasks like Jeopardy question generation [1].</p>
+<br/>
+<h4>Retrieval</h4>
+<br/>
+<ul>
+<li>**DPR**: DPR uses a BERT-based &quot;cross-encoder&quot; to re-rank documents and an extractive reader [3]. It leverages dense passage retrieval supervision on datasets such as Natural Questions and TriviaQA. The method relies on a complex dual-encoder framework that involves both ranking and extracting relevant passages.</li>
+</ul>
+<br/>
+<ul>
+<li>**RAG**: RAG starts by initializing its retriever using DPR&#x27;s retriever, indicating that it benefits from pre-existing dense retrieval capabilities [3]. However, unlike DPR which uses a re-ranker and extractive reader for final answers, RAG shows promising results without these components. This suggests that simpler or less resource-intensive methods might be sufficient for achieving state-of-the-art performance in open-domain QA.</li>
+</ul>
+<br/>
+<h4>Reported Results</h4>
+<br/>
+<ul>
+<li>**DPR**: The paper [2] reports improved retrieval performance leading to new state-of-the-art results on multiple open-domain question answering benchmarks. However, it emphasizes the critical ingredients needed for successful dense retriever training and highlights that more complex model frameworks or similarity functions may not add significant value.</li>
+</ul>
+<br/>
+<ul>
+<li>**RAG**: RAG demonstrates strong performance in open-domain QA without relying on specialized pre-training methods like salient span masking [3]. It outperforms systems such as REALM and T5+SSM, showing that hybrid approaches combining generation with retrieval can achieve state-of-the-art results efficiently. Additionally, the RAG model’s retrieval component is validated for its effectiveness, and updates to this component can be performed without requiring retraining.</li>
+</ul>
+<br/>
+<h4>Summary</h4>
+<br/>
+<p>In summary, DPR focuses on dense passage retrieval using a complex dual-encoder framework, while RAG integrates retrieval capabilities with parametric generation in a hybrid approach that shows competitive performance even when simpler methods are used. Both systems aim for improved open-domain QA, but they differ in their reliance on specialized components and the complexity of their underlying architectures.</p></div>
+  </section>
+  <section class="card-slide" id="D2-A">
+    <div class="card-head">
+      <span class="pill broad">broad</span>
+      <span class="pill">D2</span>
+      <span class="pill win-a">Method A · Naive RAG WIN</span>
+    </div>
+    <p class="q-small">What problems do dense passage retrieval and retrieval-augmented generation papers address, and how do their overall approaches differ?</p>
+    <div class="meta">Top score 0.736 · 5 sources</div>
+    <div class="answer full"><p>Dense passage retrieval and retrieval-augmented generation papers primarily address improving the efficiency and effectiveness of retrieving relevant passages for open-domain question answering tasks [2, 3]. Dense passage retrieval focuses on indexing a large number of text passages into a low-dimensional space where they can be efficiently retrieved based on query relevance. The overall approach in dense passage retrieval involves training models to learn dense vector representations that capture semantic similarities between questions and passages without requiring exact token matching [1, 4].</p>
+<br/>
+<p>In contrast, retrieval-augmented generation papers aim to leverage the efficiency of traditional sparse vector retrieval methods like BM25 while enhancing their performance by integrating them with generative models. This approach often skips passage retrieval altogether, opting instead to directly encode candidate answer phrases as vectors for retrieval [4, 5]. By doing so, these papers attempt to bridge the gap between the high precision of dense retrieval and the broader applicability and efficiency of sparse vector methods.</p>
+<br/>
+<p>The key differences in their approaches lie in the nature of the models used—dense passage retrievers employ discriminatively trained encoders to generate dense vectors for questions and passages [1], while retrieval-augmented generation may use a combination of BM25 scores with generative model outputs or directly encode answer phrases as vectors for retrieval, potentially bypassing traditional passage retrieval steps entirely [4, 5].</p></div>
+  </section>
+  <section class="card-slide" id="D2-B">
+    <div class="card-head">
+      <span class="pill broad">broad</span>
+      <span class="pill">D2</span>
+      <span class="pill win-b">Method B · Sentence-window</span>
+    </div>
+    <p class="q-small">What problems do dense passage retrieval and retrieval-augmented generation papers address, and how do their overall approaches differ?</p>
+    <div class="meta">Top score 0.78 · 5 sources</div>
+    <div class="answer full"><p>Dense passage retrieval papers address the challenge of efficiently retrieving relevant passages from large document collections to answer open-domain questions. The key approach involves mapping both text passages and input questions into a low-dimensional continuous space using dual encoders, allowing for fast nearest-neighbor search at runtime [2].</p>
+<br/>
+<p>In contrast, traditional sparse retrieval methods often rely on inverted indexes and keyword matching, which may not capture semantic similarities as effectively as dense representations [4]. Dense passage retrieval can outperform these methods by leveraging advanced encoder architectures and similarity functions to improve the relevance of retrieved passages [3].</p>
+<br/>
+<p>The overall approaches differ in several ways:</p>
+<ul>
+<li>**Encoding Method**: Sparse retrievers typically use simpler encoding techniques or term frequency–inverse document frequency (TF-IDF) based methods, while dense retrievers employ neural networks like BERT-based encoders to create dense vector representations.</li>
+<li>**Efficiency and Scalability**: Dense retrieval is designed to handle large-scale datasets more efficiently than traditional sparse methods due to its ability to scale with modern indexing techniques [3].</li>
+<li>**Learning Objective**: Traditional approaches often focus on lexical match, whereas dense retrieval aims for semantic similarity through complex model training regimes that include negative sampling and specific learning rates [1].</li>
+</ul>
+<br/>
+<p>These differences highlight how dense passage retrieval offers a promising alternative to traditional information retrieval methods in open-domain question answering systems.</p></div>
+  </section>
+  <section class="card-slide" id="D3-A">
+    <div class="card-head">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D3</span>
+      <span class="pill win-a">Method A · Naive RAG WIN</span>
+    </div>
+    <p class="q-small">In the DPR introduction, what concrete question-and-context example (including the Lord of the Rings villain) do the authors use to show that dense encodings can match synonyms or paraphrases that share no tokens?</p>
+    <div class="meta">Top score 0.793 · 5 sources</div>
+    <div class="answer full"><p>In the introduction of the paper [1], the authors provide an example to illustrate how dense encodings can match synonyms or paraphrases that share no tokens. They use the question &quot;Who is the bad guy in lord of the rings?&quot; and mention that this can be answered from the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; The authors state that a term-based system would struggle to retrieve this relevant context, whereas a dense retrieval system could better match &quot;bad guy&quot; with &quot;villain&quot; [1].</p></div>
+  </section>
+  <section class="card-slide" id="D3-B">
+    <div class="card-head">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D3</span>
+      <span class="pill win-b">Method B · Sentence-window</span>
+    </div>
+    <p class="q-small">In the DPR introduction, what concrete question-and-context example (including the Lord of the Rings villain) do the authors use to show that dense encodings can match synonyms or paraphrases that share no tokens?</p>
+    <div class="meta">Top score 0.76 · 5 sources</div>
+    <div class="answer full"><p>The authors use the example of the question &quot;Who is the bad guy in lord of the rings?&quot; (cited from [2], [5]) and the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; to illustrate that dense encodings can match synonyms or paraphrases that share no tokens. Specifically, they explain how a term-based system might struggle to retrieve this context because it does not contain the token &quot;villain,&quot; whereas a dense retrieval system would be able to better match &quot;bad guy&quot; with &quot;villain.&quot;</p></div>
+  </section>
+  <section class="card-slide" id="D4-A">
+    <div class="card-head">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D4</span>
+      <span class="pill win-a">Method A · Naive RAG</span>
+    </div>
+    <p class="q-small">In DPR in-batch negative training, what happens to accuracy as batch size grows, and what do the authors find when adding a single BM25 hard-negative passage that does not contain the answer?</p>
+    <div class="meta">Top score 0.835 · 5 sources</div>
+    <div class="answer full"><p>In DPR in-batch negative training, accuracy improves consistently as the batch size grows [1]. The authors find that adding a single BM25 hard-negative passage, which does not contain the answer string but has high BM25 scores given the question, significantly improves the result. However, adding two such BM25 negatives does not provide further improvement [1].</p>
+<br/>
+<p>Specifically, in Table 3 of the paper, the addition of one BM25 negative (G.+BM25 (1)) leads to substantial improvements in top-5, top-20, and top-100 retrieval accuracy compared to using only gold negatives. The results are further improved when combining both types of negatives (gold and BM25), but adding a second BM25 negative does not offer additional benefits [1].</p>
+<br/>
+<p>The key differences noted by the authors include:</p>
+<ul>
+<li>Using similar configurations like 7 gold negative passages in their experiments, in-batch negative training significantly enhances the retrieval accuracy.</li>
+<li>The use of BM25 negatives as an additional type of negative passage improves the results substantially when used alone or combined with gold negatives.</li>
+</ul>
+<br/>
+<p>Overall, these findings suggest that while increasing batch size is beneficial for model performance, carefully selecting and incorporating hard negatives like BM25 can provide significant enhancements in specific contexts.</p></div>
+  </section>
+  <section class="card-slide" id="D4-B">
+    <div class="card-head">
+      <span class="pill boundary">boundary</span>
+      <span class="pill">D4</span>
+      <span class="pill win-b">Method B · Sentence-window WIN</span>
+    </div>
+    <p class="q-small">In DPR in-batch negative training, what happens to accuracy as batch size grows, and what do the authors find when adding a single BM25 hard-negative passage that does not contain the answer?</p>
+    <div class="meta">Top score 0.88 · 5 sources</div>
+    <div class="answer full"><p>In DPR in-batch negative training, accuracy consistently improves as the batch size grows [5]. The authors find that adding a single BM25 hard-negative passage that does not contain the answer string improves the results substantially compared to using only gold (positive) passages or random negatives [2]. However, adding two such BM25 hard negatives does not provide additional improvement [2].</p>
+<br/>
+<p>Table 3 from the context shows that incorporating one BM25 negative with in-batch training increases top-100 accuracy to 84.9%, while using two BM25 negatives only achieves 84.0% for a batch size of 127+128 questions [3].</p></div>
+  </section>
+</body></html>

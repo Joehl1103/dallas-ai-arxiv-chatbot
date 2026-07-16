@@ -1,0 +1,95 @@
+[
+  {
+    "id": "E1",
+    "type": "equation",
+    "expected_winner": "B",
+    "arxiv_id": "2004.04906",
+    "query": "In DPR training section 3.2, what does the loss function L(q_i, p+_i, p-_i,1, ..., p-_i,n) equal, and how is it related to sim(q, p) from Eq. (1)?",
+    "actual_winner": "A",
+    "hypothesis_match": false,
+    "method_a": {
+      "top_score": 0.658,
+      "source_count": 5,
+      "answer": "In section 3.2 of the paper [1], the loss function \\(L(q_i, p^+_i, p^-_{i,1}, \\ldots, p^-_{i,n})\\) is defined as the negative log likelihood of the positive passage:\n\n\\[ L(q_{i},p^{+}_{i},p^{-}_{i,1},\\cdots,p^{-}_{i,n}) = -\\log\\frac{e^{\\mathrm{sim}(q_{i},p_{i}^{+})}}{e^{\\mathrm{sim}(q_{i},p_{i}^{+})}+\\sum_{j=1}^{n}{e^{\\mathrm{sim}(q_{i},p^{-}_{i,j})}}} \\]\n\nThis loss function relates to the similarity measure \\(\\mathrm{sim}(q, p)\\) from Eq. (1), which is defined as:\n\n\\[ \\mathrm{sim}(q,p)=E_{Q}(q)^{\\intercal}E_{P}(p) \\] [5]\n\nHere, \\(E_Q(q)\\) and \\(E_P(p)\\) are the vector representations of question \\(q\\) and passage \\(p\\), respectively. The similarity function used is the dot product in this context.",
+      "judge": {
+        "groundedness": 1.0,
+        "context_relevance": 1.0,
+        "answer_relevance": 1.0,
+        "sum": 3.0
+      }
+    },
+    "method_b": {
+      "top_score": 0.712,
+      "source_count": 5,
+      "answer": "In section 3.2 of [1], the loss function \\(L(q_{i},p^{+}_{i},p^{-}_{i,1},\\cdots,p^{-}_{i,n})\\) is defined as:\n\n\\[ L(q_{i},p^{+}_{i},p^{-}_{i,1},\\cdots,p^{-}_{i,n}) = -\\log\\frac{e^{\\mathrm{sim}(q_{i},p_{i}^{+})}}{e^{\\mathrm{sim}(q_{i},p_{i}^{+})}+\\sum_{j=1}^{n}{e^{\\mathrm{sim}(q_{i},p^{-}_{i,j})}}} \\]\n\nThis loss function is related to the similarity function \\( \\mathrm{sim}(q, p) \\) from Eq. (1), which defines the dot product between the question vector and passage vector as:\n\n\\[ \\mathrm{sim}(q,p)=E_{Q}(q)^{\\intercal}E_{P}(p). \\]\n\nThe loss function essentially computes the negative log-likelihood of selecting the positive passage over all other passages, using the similarity scores derived from the dot product (Eq. 1).",
+      "judge": {
+        "groundedness": 1.0,
+        "context_relevance": 1.0,
+        "answer_relevance": 1.0,
+        "sum": 3.0
+      }
+    }
+  },
+  {
+    "id": "E2",
+    "type": "equation",
+    "expected_winner": "B",
+    "arxiv_id": "2004.04906",
+    "query": "In the DPR end-to-end QA reader, what do the softmax equations for P_start,i(s), P_end,i(t), and P_selected(i) compute?",
+    "actual_winner": "B",
+    "hypothesis_match": true,
+    "method_a": {
+      "top_score": 0.674,
+      "source_count": 5,
+      "answer": "The provided context does not contain the specific details about the softmax equations for \\( P_{\\text{start},i}(s) \\), \\( P_{\\text{end},i}(t) \\), and \\( P_{\\text{selected}}(i) \\) in the DPR end-to-end QA reader. These equations are typically part of the model's mechanism to predict the start and end positions of answers within passages, as well as the selection probability for a passage.\n\nFor detailed information on these softmax equations, one would need to refer to sections discussing the model architecture or the training process in the paper \"Dense Passage Retrieval for Open-Domain Question Answering\" [1], specifically Section 4.2 and related parts where the reader model is described in detail. \n\nSince this information is not present in the given context, I cannot provide a precise answer citing the exact equations from the text provided.",
+      "judge": {
+        "groundedness": 0.0,
+        "context_relevance": 0.0,
+        "answer_relevance": 0.0,
+        "sum": 0.0
+      }
+    },
+    "method_b": {
+      "top_score": 0.0,
+      "source_count": 0,
+      "answer": "I found only a weak match in your paper library for that question, so I won't answer from general knowledge. Try rephrasing, naming a specific paper, or asking about dense retrieval, RAG, or your indexed topics.",
+      "judge": {
+        "groundedness": 0.0,
+        "context_relevance": 1.0,
+        "answer_relevance": 0.0,
+        "sum": 1.0
+      }
+    }
+  },
+  {
+    "id": "E3",
+    "type": "equation",
+    "expected_winner": "B",
+    "arxiv_id": "2005.11401",
+    "query": "How does RAG train for open-domain QA with respect to the negative log-likelihood of answers when questions and answers are treated as input-output text pairs (x, y)?",
+    "actual_winner": "A",
+    "hypothesis_match": false,
+    "method_a": {
+      "top_score": 0.847,
+      "source_count": 5,
+      "answer": "According to the provided context [1], RAG trains for open-domain QA by treating questions and answers as input-output text pairs (x, y) and minimizing the negative log-likelihood of answers directly during training. This approach contrasts with extractive QA paradigms where answers are extracted from retrieved documents, and \"closed-book\" approaches that generate answers but do not use retrieval [1].",
+      "judge": {
+        "groundedness": 1.0,
+        "context_relevance": 1.0,
+        "answer_relevance": 1.0,
+        "sum": 3.0
+      }
+    },
+    "method_b": {
+      "top_score": 0.864,
+      "source_count": 5,
+      "answer": "According to the context provided, RAG trains for open-domain QA by directly minimizing the negative log-likelihood of answers when questions and answers are treated as input-output text pairs (x, y). Specifically:\n\n\"We treat questions and answers as input-output text pairs (x,y) and train RAG by directly minimizing the negative log-likelihood of answers.\" [1, 5]",
+      "judge": {
+        "groundedness": 1.0,
+        "context_relevance": 1.0,
+        "answer_relevance": 1.0,
+        "sum": 3.0
+      }
+    }
+  }
+]

@@ -59,13 +59,18 @@ Swagger: http://localhost:8000/docs
 ## Compare agentic vs the linear pipelines (Method A / Method B)
 
 ```powershell
+# Stop uvicorn first — embedded Qdrant allows one process at a time
 .venv\Scripts\python.exe scripts\compare_ask_paths.py --qid Q3
+
+# Demo Day suite: broad → expect A; boundary (chunk-cut) → expect B
+.venv\Scripts\python.exe scripts\compare_ask_paths.py --suite demo-ab
 ```
 
 Runs the same question through `answer_question` (Method A),
-`answer_question_sentence_window` (Method B), and `ask_via_graph`
-(production `/ask`) in-process, and reports LLM-judge scores + a gold-hint
-pass/fail for the winning method.
+`answer_question_sentence_window` (Method B), and (single-qid mode)
+`ask_via_graph` (production `/ask`) in-process, and reports LLM-judge
+scores + a gold-hint pass/fail for the winning method. The `demo-ab`
+suite skips agentic and prints hypothesis match rates by question type.
 
 ## Layout
 
