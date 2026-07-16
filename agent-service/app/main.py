@@ -1,4 +1,5 @@
 import time
+from typing import Any
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
@@ -59,6 +60,33 @@ class IngestRequest(BaseModel):
     )
 
 
+class IngestResponse(BaseModel):
+    """
+    Response envelope shared by /ingest (dual A+B) and /ingest/sentence-window.
+
+    The top-level fields mirror the Method-A-only shape that AgentIngestResult
+    in app-backend expects, so this stays backward-compatible. `method_a` and
+    `method_b` are passthrough per-method summaries whose internal shape varies
+    by ingestion strategy, so they are typed loosely as dicts rather than
+    over-modeled here. For the single-method sentence-window endpoint, both
+    method fields default to empty.
+    """
+
+    strategy: str = Field(
+        default="single",
+        description="'dual_ab' for /ingest, 'single' for sentence-window only",
+    )
+    requested: list[str] = Field(default_factory=list)
+    indexed: list[str] = Field(default_factory=list)
+    skipped_already_indexed: list[str] = Field(default_factory=list)
+    papers_loaded: int = 0
+    total_sections: int = 0
+    total_chunks: int = 0
+    vector_size: int = 0
+    method_a: dict[str, Any] = Field(default_factory=dict)
+    method_b: dict[str, Any] = Field(default_factory=dict)
+
+
 def _merge_dual_ingest(
     method_a: dict[str, object],
     method_b: dict[str, object],
@@ -89,7 +117,7 @@ def _merge_dual_ingest(
     }
 
 
-@app.post("/ingest")
+@app.post("/ingest", response_model=IngestResponse)
 def ingest(request: IngestRequest | None = None) -> dict[str, object]:
     """
     Dual ingestion: Method A (section chunks) then Method B (sentence-window).
@@ -248,7 +276,7 @@ def ask(request: AskRequest) -> AskResult:
         )
 
 
-@app.post("/ingest/sentence-window")
+@app.post("/ingest/sentence-window", response_model=IngestResponse)
 def ingest_sentence_window(request: IngestRequest | None = None) -> dict[str, object]:
     """
     Method B ingestion: sentence-level indexing with expanded window context.
@@ -399,7 +427,19 @@ def analytics_corpus() -> CorpusAnalytics:
     return build_corpus_analytics()
 
 
-@app.get("/analytics/usage")
+class AnalyticsUsageResponse(BaseModel):
+    """
+    Admin/ops metrics envelope. Each block has a dynamic interior (per-endpoint
+    request stats keyed by path, a variable list of GPUs, availability fallbacks),
+    so the interiors stay as loose dicts while the three top-level keys are typed.
+    """
+
+    requests: dict[str, Any] = Field(default_factory=dict)
+    system: dict[str, Any] = Field(default_factory=dict)
+    gpu: dict[str, Any] = Field(default_factory=dict)
+
+
+@app.get("/analytics/usage", response_model=AnalyticsUsageResponse)
 def analytics_usage() -> dict:
     """
     Admin/ops view: request metrics (counts, latency p50/p95, cache-hit rate) plus a
