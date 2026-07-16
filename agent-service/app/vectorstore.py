@@ -163,10 +163,22 @@ def search_chunks(
         return []
 
     client = get_qdrant_client()
+
+    # Two ways the corpus can have nothing to search, both meaning "ingest
+    # first" to the user:
+    #   1. the collection was never created (a truly fresh machine), which
+    #      would otherwise blow up with a raw "Collection not found" error
+    #      deep in the Qdrant client; and
+    #   2. the collection exists but holds zero points (created once, then
+    #      emptied or never populated) — the common state before a first
+    #      ingest, which would otherwise return no chunks and let the agent
+    #      answer with no context at all.
+    # Both raise EmptyCorpusError so POST /ask can return the same clear 409.
     if not client.collection_exists(collection_name):
-        # Nothing has ever been ingested — fail with a clear, semantic
-        # error instead of letting query_points blow up with a raw
-        # "Collection not found" ValueError deep in the Qdrant client.
+        raise EmptyCorpusError(f"Collection {collection_name} has no ingested papers.")
+
+    point_count = client.count(collection_name=collection_name).count
+    if point_count == 0:
         raise EmptyCorpusError(f"Collection {collection_name} has no ingested papers.")
 
     query_filter: Filter | None = None
