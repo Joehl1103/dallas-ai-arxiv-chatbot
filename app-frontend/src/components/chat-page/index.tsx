@@ -5,7 +5,7 @@
 // The folder tree mirrors the component tree: sub-components with children of
 // their own (chat-turn) are folders whose index.tsx is the parent component.
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useChat } from "@/hooks/use-chat";
 import ChatHeader from "./chat-header";
 import EmptyState from "./empty-state";
@@ -38,10 +38,13 @@ export default function ChatPage() {
     setActiveSource(source);
   }
 
-  // Close the panel.
-  function closeSource() {
+  // Close the panel. Wrapped in useCallback so its reference stays stable
+  // across ChatPage re-renders — SourcePanel's Escape-key listener depends
+  // on this function, and an unstable reference would tear down and
+  // re-attach that listener on every render.
+  const closeSource = useCallback(() => {
     setActiveSource(null);
-  }
+  }, []);
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MODEL_NAME } from "@/lib/constants";
 
 /**
  * Composer: textarea + send button, inside a rounded card.
@@ -58,26 +59,12 @@ export default function Composer({
       {/* Action row: model-status pill on the left, send button pushed right */}
       <div className="flex items-center pt-1" style={{ gap: "8px" }}>
         {/* Model-status pill: green dot + model name, bordered box */}
-        <div
-          className="flex items-center border border-border text-muted-foreground"
-          style={{
-            height: "32px",
-            padding: "0 10px",
-            borderRadius: "8px",
-            fontSize: "12px",
-            gap: "6px",
-          }}
-        >
+        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-muted-foreground">
           <span
             aria-hidden="true"
-            style={{
-              width: "7px",
-              height: "7px",
-              borderRadius: "50%",
-              background: "#22c55e",
-            }}
+            className="h-[7px] w-[7px] rounded-full bg-green-500"
           />
-          qwen2.5:7b
+          {MODEL_NAME}
         </div>
 
         <Button

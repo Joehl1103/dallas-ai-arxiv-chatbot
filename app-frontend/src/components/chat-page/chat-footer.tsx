@@ -8,8 +8,8 @@
 export default function ChatFooter() {
   return (
     <p
-      className="text-center text-muted-foreground"
-      style={{ fontSize: "11px", marginTop: "8px" }}
+      className="mt-2 text-center text-muted-foreground"
+      style={{ fontSize: "11px" }}
     >
       Answers are grounded in your ingested arXiv corpus · cite each claim as
       [n]

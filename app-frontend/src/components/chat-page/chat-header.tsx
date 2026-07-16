@@ -1,6 +1,7 @@
 // chat-page/chat-header.tsx
 
 import AppNav from "@/components/app-nav";
+import { MODEL_NAME } from "@/lib/constants";
 
 /**
  * Static header: a left-aligned logo badge + wordmark + model line, 56 px
@@ -33,7 +34,7 @@ export default function ChatHeader() {
         className="text-muted-foreground"
         style={{ fontSize: "11px", marginLeft: "2px" }}
       >
-        qwen2.5:7b · Ollama · Deep Agent
+        {MODEL_NAME} · Ollama · Deep Agent
       </p>
 
       <div style={{ marginLeft: "auto" }}>

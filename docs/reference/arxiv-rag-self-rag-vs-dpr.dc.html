@@ -159,6 +159,12 @@
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
+// This mockup pre-renders citation badges (cite.n2, cite.n3, cite.n4) with
+// explicit onClick handlers wired to fixed source numbers, for demo purposes
+// only. The production app instead uses parseCitations() from
+// app-frontend/src/lib/citations.ts to dynamically parse [n] markers out of
+// the answer string at render time — do not use this file's cite.nN pattern
+// as a reference for the real citation implementation.
 class Component extends DCLogic {
   SOURCES = [
     { n:1, title:'Self-Rag: Self-reflective Retrieval-Augmented Generation', section:'1 Introduction', dialogTitle:'Self-Rag: Self-reflective Retrieval augmented Generation',

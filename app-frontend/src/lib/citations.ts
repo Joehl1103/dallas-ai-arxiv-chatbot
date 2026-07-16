@@ -32,10 +32,10 @@ export function parseCitations(answer: string): CitationSegment[] {
   // Tracks where the previous marker ended, so the next text run starts there.
   let lastIndex = 0;
 
-  // Each iteration finds the next [n] marker. `match.index` is where the
-  // marker starts; the text before it (if any) is a plain-text segment.
-  let match = CITATION_MARKER.exec(answer);
-  while (match !== null) {
+  // matchAll returns a fresh iterator each call, so there is no shared
+  // `lastIndex` state on the regex object to get out of sync (unlike a
+  // manual exec() loop on a `g`-flagged regex).
+  for (const match of answer.matchAll(CITATION_MARKER)) {
     const markerStart = match.index;
     if (markerStart > lastIndex) {
       const textBefore = answer.slice(lastIndex, markerStart);
@@ -47,7 +47,6 @@ export function parseCitations(answer: string): CitationSegment[] {
 
     // Advance past this marker before looking for the next one.
     lastIndex = markerStart + match[0].length;
-    match = CITATION_MARKER.exec(answer);
   }
 
   // Whatever text follows the last marker (or the whole string, if there were

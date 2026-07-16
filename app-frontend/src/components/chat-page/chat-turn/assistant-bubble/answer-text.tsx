@@ -68,11 +68,10 @@ function CitationChip({ n, onClick }: { n: number; onClick: () => void }) {
       title={`Open source ${n}`}
       aria-label={`Open source ${n}`}
       onClick={onClick}
-      className="relative -top-px mx-px inline-flex h-4 min-w-4 items-center justify-center rounded-[5px] px-1 text-[10.5px] font-semibold tabular-nums"
+      className="relative -top-px mx-px inline-flex h-4 min-w-4 items-center justify-center rounded-[5px] px-1 text-[10.5px] font-semibold leading-none tabular-nums"
       style={{
-        background: "rgba(37, 99, 235, 0.16)",
-        color: "#8fb0ff",
-        lineHeight: 1,
+        background: "var(--citation-chip-bg)",
+        color: "var(--citation-chip-fg)",
       }}
     >
       {n}

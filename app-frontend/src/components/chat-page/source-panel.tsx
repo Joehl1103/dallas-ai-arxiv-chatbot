@@ -54,9 +54,9 @@ export default function SourcePanel({
         className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border shadow-2xl"
         style={{
           maxHeight: "100%",
-          background: "rgba(24, 24, 27, 0.72)",
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
+          background: "var(--source-panel-glass-bg)",
+          backdropFilter: "var(--source-panel-glass-blur)",
+          WebkitBackdropFilter: "var(--source-panel-glass-blur)",
         }}
       >
         {/* Header: source number badge + "SOURCE" label, title, section, × */}
@@ -71,8 +71,8 @@ export default function SourcePanel({
                 aria-hidden="true"
                 className="inline-flex h-4 w-4 items-center justify-center rounded-[5px] text-[10.5px] font-semibold tabular-nums"
                 style={{
-                  background: "rgba(37, 99, 235, 0.16)",
-                  color: "#8fb0ff",
+                  background: "var(--citation-chip-bg)",
+                  color: "var(--citation-chip-fg)",
                 }}
               >
                 {source.n}

@@ -56,8 +56,7 @@ export default function Sources({
         {/* Chevron: points down when open, left (−90°) when collapsed. */}
         <span
           aria-hidden="true"
-          className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-md bg-accent text-[10px] leading-none text-muted-foreground transition-transform duration-200"
-          style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }}
+          className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-md bg-accent text-[10px] leading-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-0" : "-rotate-90"}`}
         >
           ▾
         </span>
