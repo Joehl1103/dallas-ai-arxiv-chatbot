@@ -1,0 +1,588 @@
+[
+  {
+    "id": "D1",
+    "type": "broad",
+    "arxiv_id": null,
+    "query": "Compare how DPR and RAG approach open-domain question answering across problem statement, retrieval, and reported results.",
+    "cross_paper": true,
+    "papers_focus": "DPR + RAG",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2005.11401",
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2005.11401",
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "4.1 Open-domain Question Answering",
+        "score": 0.786,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.1 Open-domain Question Answering",
+        "score": 0.765,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "1 Introduction",
+        "score": 0.735,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "Appendix A Implementation Details",
+        "score": 0.734,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "8 Conclusion",
+        "score": 0.721,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.3 Jeopardy Question Generation",
+        "score": 0.784,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "8 Conclusion",
+        "score": 0.772,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "4.1 Open-domain Question Answering",
+        "score": 0.767,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "8 Conclusion",
+        "score": 0.749,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "6 Discussion",
+        "score": 0.739,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      }
+    ]
+  },
+  {
+    "id": "D2",
+    "type": "broad",
+    "arxiv_id": null,
+    "query": "What problems do dense passage retrieval and retrieval-augmented generation papers address, and how do their overall approaches differ?",
+    "cross_paper": true,
+    "papers_focus": "DPR + RAG",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5 Experiments: Passage Retrieval",
+        "score": 0.736,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3 Dense Passage Retriever (DPR)",
+        "score": 0.735,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "7 Related Work",
+        "score": 0.735,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "7 Related Work",
+        "score": 0.72,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Sample efficiency",
+        "score": 0.717,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5 Experiments: Passage Retrieval",
+        "score": 0.78,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3 Dense Passage Retriever (DPR)",
+        "score": 0.724,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "8 Conclusion",
+        "score": 0.718,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "7 Related Work",
+        "score": 0.715,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.1 Overview",
+        "score": 0.704,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ]
+  },
+  {
+    "id": "D3",
+    "type": "boundary",
+    "arxiv_id": "2004.04906",
+    "query": "In the DPR introduction, what concrete question-and-context example (including the Lord of the Rings villain) do the authors use to show that dense encodings can match synonyms or paraphrases that share no tokens?",
+    "cross_paper": false,
+    "papers_focus": "DPR",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "1 Introduction",
+        "score": 0.793,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix C Qualitative Analysis",
+        "score": 0.741,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5.3 Qualitative Analysis",
+        "score": 0.706,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.1 Overview",
+        "score": 0.701,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5.1 Main Results",
+        "score": 0.689,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix C Qualitative Analysis",
+        "score": 0.76,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "1 Introduction",
+        "score": 0.715,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix C Qualitative Analysis",
+        "score": 0.709,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.1 Overview",
+        "score": 0.703,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "1 Introduction",
+        "score": 0.689,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ]
+  },
+  {
+    "id": "D4",
+    "type": "boundary",
+    "arxiv_id": "2004.04906",
+    "query": "In DPR in-batch negative training, what happens to accuracy as batch size grows, and what do the authors find when adding a single BM25 hard-negative passage that does not contain the answer?",
+    "cross_paper": false,
+    "papers_focus": "DPR",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.835,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.83,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.823,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5.1 Main Results",
+        "score": 0.751,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Positive and negative passages",
+        "score": 0.74,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "5 Experiments: Passage Retrieval",
+        "score": 0.88,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.837,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.828,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.812,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "In-batch negative training",
+        "score": 0.8,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ]
+  },
+  {
+    "id": "E1",
+    "type": "equation",
+    "arxiv_id": "2004.04906",
+    "query": "In DPR training section 3.2, what does the loss function L(q_i, p+_i, p-_i,1, ..., p-_i,n) equal, and how is it related to sim(q, p) from Eq. (1)?",
+    "cross_paper": false,
+    "papers_focus": "DPR",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2004.04906",
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.2 Training",
+        "score": 0.658,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Similarity and loss",
+        "score": 0.646,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix B Alternative Similarity Functions & Triplet Loss",
+        "score": 0.646,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Selection of positive passages",
+        "score": 0.634,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.1 Overview",
+        "score": 0.617,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.2 Training",
+        "score": 0.712,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "3.1 Overview",
+        "score": 0.691,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix B Alternative Similarity Functions & Triplet Loss",
+        "score": 0.666,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix C Qualitative Analysis",
+        "score": 0.66,
+        "short": "DPR (Dense Passage Retrieval)"
+      },
+      {
+        "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+        "arxiv_id": "2004.04906",
+        "section": "Appendix D Joint Training of Retriever and Reader",
+        "score": 0.658,
+        "short": "DPR (Dense Passage Retrieval)"
+      }
+    ]
+  },
+  {
+    "id": "E3",
+    "type": "equation",
+    "arxiv_id": "2005.11401",
+    "query": "How does RAG train for open-domain QA with respect to the negative log-likelihood of answers when questions and answers are treated as input-output text pairs (x, y)?",
+    "cross_paper": false,
+    "papers_focus": "RAG",
+    "method_a_papers": [
+      {
+        "arxiv_id": "2005.11401",
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "short": "RAG (Retrieval-Augmented Generation)"
+      }
+    ],
+    "method_b_papers": [
+      {
+        "arxiv_id": "2005.11401",
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "short": "RAG (Retrieval-Augmented Generation)"
+      }
+    ],
+    "method_a_sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.1 Open-domain Question Answering",
+        "score": 0.847,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "Appendix A Implementation Details",
+        "score": 0.816,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "4.1 Open-domain Question Answering",
+        "score": 0.764,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.3 Jeopardy Question Generation",
+        "score": 0.757,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.2 Abstractive Question Answering",
+        "score": 0.739,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      }
+    ],
+    "method_b_sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.1 Open-domain Question Answering",
+        "score": 0.864,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "6 Discussion",
+        "score": 0.805,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.3 Jeopardy Question Generation",
+        "score": 0.788,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.2 Abstractive Question Answering",
+        "score": 0.75,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      },
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "arxiv_id": "2005.11401",
+        "section": "3.1 Open-domain Question Answering",
+        "score": 0.745,
+        "short": "RAG (Retrieval-Augmented Generation)"
+      }
+    ]
+  }
+]
