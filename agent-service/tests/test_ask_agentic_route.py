@@ -95,3 +95,54 @@ def test_ask_returns_409_when_corpus_is_empty(client, monkeypatch):
     assert response.status_code == 409
     detail = response.json()["detail"]
     assert "ingest" in detail.lower()
+
+
+class TestAskPreflightEmptyCorpusCheck:
+    """POST /ask must catch an empty corpus BEFORE invoking the Deep Agent
+    graph at all (issue #86 follow-up).
+
+    Previously EmptyCorpusError only ever reached this route if the graph's
+    LLM decided to call the RAG tool (which raises it deep inside
+    search_chunks). If the LLM never called the tool — e.g. it tried to
+    answer directly, or looped without tool use — the empty-corpus case
+    fell through to the AgentSkippedRagError branch and returned a
+    confusing 502 instead of the clear "ingest first" 409.
+
+    The fix is a deterministic pre-flight check: `corpus_is_empty()` is
+    called in the route itself, before ask_via_graph, so the 409 fires
+    regardless of what the graph would have done.
+    """
+
+    def test_returns_409_without_calling_the_graph_when_corpus_is_empty(
+        self, client, monkeypatch
+    ):
+        """When corpus_is_empty() reports True, /ask must short-circuit to
+        409 and never call ask_via_graph — proving the check runs first."""
+        graph_calls: list[dict] = []
+
+        def fake_ask_via_graph(query, *, k, arxiv_id):
+            # If this runs, the pre-flight check failed to short-circuit.
+            graph_calls.append({"query": query, "k": k, "arxiv_id": arxiv_id})
+            raise AssertionError("ask_via_graph should not be called when corpus is empty")
+
+        monkeypatch.setattr(main, "corpus_is_empty", lambda: True)
+        monkeypatch.setattr(main, "ask_via_graph", fake_ask_via_graph)
+
+        response = client.post("/ask", json={"query": "How is DPR trained?"})
+
+        assert response.status_code == 409
+        detail = response.json()["detail"]
+        assert "ingest" in detail.lower()
+        assert graph_calls == []
+
+    def test_calls_the_graph_normally_when_corpus_is_not_empty(self, client, monkeypatch):
+        """Sanity check: the pre-flight check must not block the happy path."""
+        expected = AskResult(answer="DPR uses a dual-encoder [1].", sources=[])
+
+        monkeypatch.setattr(main, "corpus_is_empty", lambda: False)
+        monkeypatch.setattr(main, "ask_via_graph", lambda query, *, k, arxiv_id: expected)
+
+        response = client.post("/ask", json={"query": "How is DPR trained?"})
+
+        assert response.status_code == 200
+        assert response.json()["answer"] == expected.answer
