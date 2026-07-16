@@ -202,4 +202,48 @@ describe("ChatPage", () => {
 
     expect(retryLast).toHaveBeenCalledOnce();
   });
+
+  it("shows the specific errorMessage on an errored assistant message, not the generic fallback", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "hello", status: "done" },
+        {
+          id: "2",
+          role: "assistant",
+          content: "",
+          status: "error",
+          errorMessage:
+            "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+        },
+      ],
+      isSending: false,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />, { wrapper: AllProviders });
+
+    expect(
+      screen.getByText(
+        "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the generic error message when errorMessage is absent", () => {
+    vi.mocked(useChatModule.useChat).mockReturnValue({
+      messages: [
+        { id: "1", role: "user", content: "hello", status: "done" },
+        { id: "2", role: "assistant", content: "", status: "error" },
+      ],
+      isSending: false,
+      sendMessage: vi.fn(),
+      retryLast: vi.fn(),
+    });
+
+    render(<ChatPage />, { wrapper: AllProviders });
+
+    expect(screen.getByText("Something went wrong.")).toBeInTheDocument();
+  });
 });

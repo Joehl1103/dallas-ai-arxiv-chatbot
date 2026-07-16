@@ -76,6 +76,40 @@ describe("askApi", () => {
     await expect(askApi(sampleRequest)).rejects.toThrow();
   });
 
+  it("throws with the backend's specific error message when the body has one", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        {
+          error:
+            "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+        },
+        409,
+      ),
+    );
+
+    await expect(askApi(sampleRequest)).rejects.toThrow(
+      "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+    );
+  });
+
+  it("falls back to the status message when the error body has no error field", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 502));
+
+    await expect(askApi(sampleRequest)).rejects.toThrow(
+      "Backend responded with status 502",
+    );
+  });
+
+  it("falls back to the status message when the error body is not JSON", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response("not json", { status: 500 }),
+    );
+
+    await expect(askApi(sampleRequest)).rejects.toThrow(
+      "Backend responded with status 500",
+    );
+  });
+
   it("lets network errors propagate", async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
 

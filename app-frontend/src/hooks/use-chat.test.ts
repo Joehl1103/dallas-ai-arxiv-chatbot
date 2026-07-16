@@ -75,6 +75,25 @@ describe("useChat", () => {
     });
   });
 
+  it("stores the caught error's message as errorMessage on failure", async () => {
+    vi.mocked(api.askApi).mockRejectedValue(
+      new Error(
+        "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+      ),
+    );
+    const { result } = renderHook(() => useChat());
+
+    await act(async () => {
+      await result.current.sendMessage("hi");
+    });
+
+    await waitFor(() => {
+      expect(result.current.messages[1].errorMessage).toBe(
+        "No papers are ingested yet. Ingest the corpus on the Sources page before asking questions.",
+      );
+    });
+  });
+
   it("retryLast re-sends the last user query and replaces the failed reply", async () => {
     vi.mocked(api.askApi).mockRejectedValueOnce(new Error("Failed to fetch"));
     const { result } = renderHook(() => useChat());
@@ -94,6 +113,32 @@ describe("useChat", () => {
     await waitFor(() => {
       expect(result.current.messages[1].content).toBe("recovered");
       expect(result.current.messages[1].status).toBe("done");
+    });
+  });
+
+  it("retryLast clears errorMessage when resetting the failed reply to pending", async () => {
+    vi.mocked(api.askApi).mockRejectedValueOnce(new Error("some backend error"));
+    const { result } = renderHook(() => useChat());
+
+    await act(async () => {
+      await result.current.sendMessage("hi");
+    });
+    await waitFor(() =>
+      expect(result.current.messages[1].errorMessage).toBe(
+        "some backend error",
+      ),
+    );
+
+    // Let the retry's askApi call hang so we can inspect the reset state
+    // before it resolves.
+    vi.mocked(api.askApi).mockReturnValueOnce(new Promise(() => {}));
+    act(() => {
+      void result.current.retryLast();
+    });
+
+    await waitFor(() => {
+      expect(result.current.messages[1].status).toBe("pending");
+      expect(result.current.messages[1].errorMessage).toBeUndefined();
     });
   });
 });

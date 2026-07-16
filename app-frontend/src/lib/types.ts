@@ -39,6 +39,10 @@ export interface ChatMessage {
   content: string;
   status?: "pending" | "done" | "error";
   sources?: Source[];
+  // Specific error text to show instead of the generic fallback, e.g. the
+  // empty-corpus message ("No papers are ingested yet..."). Only set when
+  // status is "error"; absent means the UI falls back to a generic message.
+  errorMessage?: string;
 }
 
 // The request body sent to the backend POST /api/chat endpoint.
