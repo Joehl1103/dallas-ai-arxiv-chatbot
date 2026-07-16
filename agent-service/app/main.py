@@ -1,4 +1,5 @@
 import time
+from typing import Any
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
@@ -59,16 +60,78 @@ class IngestRequest(BaseModel):
     )
 
 
-@app.post("/ingest")
+class IngestResponse(BaseModel):
+    """
+    Response envelope shared by /ingest (dual A+B) and /ingest/sentence-window.
+
+    The top-level fields mirror the Method-A-only shape that AgentIngestResult
+    in app-backend expects, so this stays backward-compatible. `method_a` and
+    `method_b` are passthrough per-method summaries whose internal shape varies
+    by ingestion strategy, so they are typed loosely as dicts rather than
+    over-modeled here. For the single-method sentence-window endpoint, both
+    method fields default to empty.
+    """
+
+    strategy: str = Field(
+        default="single",
+        description="'dual_ab' for /ingest, 'single' for sentence-window only",
+    )
+    requested: list[str] = Field(default_factory=list)
+    indexed: list[str] = Field(default_factory=list)
+    skipped_already_indexed: list[str] = Field(default_factory=list)
+    papers_loaded: int = 0
+    total_sections: int = 0
+    total_chunks: int = 0
+    vector_size: int = 0
+    method_a: dict[str, Any] = Field(default_factory=dict)
+    method_b: dict[str, Any] = Field(default_factory=dict)
+
+
+def _merge_dual_ingest(
+    method_a: dict[str, object],
+    method_b: dict[str, object],
+) -> dict[str, object]:
+    """Combine Method A + Method B summaries into one backward-compatible envelope."""
+    requested = list(method_a.get("requested") or method_b.get("requested") or [])
+    indexed_a = set(method_a.get("indexed") or [])
+    indexed_b = set(method_b.get("indexed") or [])
+    skipped_a = set(method_a.get("skipped_already_indexed") or [])
+    skipped_b = set(method_b.get("skipped_already_indexed") or [])
+    return {
+        "strategy": "dual_ab",
+        "requested": requested,
+        # Newly indexed in either collection this run.
+        "indexed": sorted(indexed_a | indexed_b),
+        # Already present in both collections (nothing to do for either method).
+        "skipped_already_indexed": sorted(skipped_a & skipped_b),
+        "papers_loaded": max(
+            int(method_a.get("papers_loaded") or 0),
+            int(method_b.get("papers_loaded") or 0),
+        ),
+        # Top-level Method A fields kept for AgentIngestResult compatibility.
+        "total_sections": method_a.get("total_sections", 0),
+        "total_chunks": method_a.get("total_chunks", 0),
+        "vector_size": method_a.get("vector_size") or method_b.get("vector_size") or 0,
+        "method_a": method_a,
+        "method_b": method_b,
+    }
+
+
+@app.post("/ingest", response_model=IngestResponse)
 def ingest(request: IngestRequest | None = None) -> dict[str, object]:
     """
-    Method A ingestion endpoint (idempotent: already-indexed papers are skipped).
+    Dual ingestion: Method A (section chunks) then Method B (sentence-window).
+
+    Idempotent per collection — already-indexed papers are skipped unless force=true.
+    First run is slower (~2–3× Method A alone) because B embeds many more sentences.
 
     Input body (optional):
         {"arxiv_ids": ["2004.04906", "2005.11401"], "force": false}
     Output:
-        {"requested": [...], "indexed": [...], "skipped_already_indexed": [...],
-         "papers_loaded": ..., "total_sections": ..., "total_chunks": ..., "vector_size": ...}
+        {"strategy": "dual_ab", "requested": [...], "indexed": [...],
+         "skipped_already_indexed": [...], "papers_loaded": ...,
+         "total_sections": ..., "total_chunks": ..., "vector_size": ...,
+         "method_a": {...}, "method_b": {...}}
     """
     arxiv_ids = DEFAULT_ARXIV_IDS
     force = False
@@ -76,7 +139,20 @@ def ingest(request: IngestRequest | None = None) -> dict[str, object]:
         if request.arxiv_ids:
             arxiv_ids = request.arxiv_ids
         force = request.force
-    return ingest_arxiv_ids(arxiv_ids, force=force)
+    method_a = ingest_arxiv_ids(arxiv_ids, force=force)
+    try:
+        method_b = ingest_arxiv_ids_sentence_window(arxiv_ids, force=force)
+    except Exception as exc:
+        # Method A already persisted to Qdrant — surface its real results
+        # instead of a 500 that hides completed work and forces the caller
+        # into a retry loop that only re-runs the (still-broken) Method B.
+        method_b = {
+            "error": str(exc),
+            "requested": arxiv_ids,
+            "indexed": [],
+            "skipped_already_indexed": [],
+        }
+    return _merge_dual_ingest(method_a, method_b)
 
 
 class PaperRecord(BaseModel):
@@ -211,7 +287,7 @@ def ask(request: AskRequest) -> AskResult:
         )
 
 
-@app.post("/ingest/sentence-window")
+@app.post("/ingest/sentence-window", response_model=IngestResponse)
 def ingest_sentence_window(request: IngestRequest | None = None) -> dict[str, object]:
     """
     Method B ingestion: sentence-level indexing with expanded window context.
@@ -362,7 +438,19 @@ def analytics_corpus() -> CorpusAnalytics:
     return build_corpus_analytics()
 
 
-@app.get("/analytics/usage")
+class AnalyticsUsageResponse(BaseModel):
+    """
+    Admin/ops metrics envelope. Each block has a dynamic interior (per-endpoint
+    request stats keyed by path, a variable list of GPUs, availability fallbacks),
+    so the interiors stay as loose dicts while the three top-level keys are typed.
+    """
+
+    requests: dict[str, Any] = Field(default_factory=dict)
+    system: dict[str, Any] = Field(default_factory=dict)
+    gpu: dict[str, Any] = Field(default_factory=dict)
+
+
+@app.get("/analytics/usage", response_model=AnalyticsUsageResponse)
 def analytics_usage() -> dict:
     """
     Admin/ops view: request metrics (counts, latency p50/p95, cache-hit rate) plus a
