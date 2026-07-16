@@ -40,6 +40,22 @@
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "Geist Mono", ui-monospace, monospace;
+  /* Slide-in used by the docked source panel (source-panel.tsx, issue #73).
+     Registering it here makes the `animate-panel-in` utility available. */
+  --animate-panel-in: panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keyframes for the docked source panel's entrance: fade up from a small
+   rightward offset. Paired with --animate-panel-in in the @theme block. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 :root {
