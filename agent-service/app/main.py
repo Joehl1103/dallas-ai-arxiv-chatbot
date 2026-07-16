@@ -140,7 +140,18 @@ def ingest(request: IngestRequest | None = None) -> dict[str, object]:
             arxiv_ids = request.arxiv_ids
         force = request.force
     method_a = ingest_arxiv_ids(arxiv_ids, force=force)
-    method_b = ingest_arxiv_ids_sentence_window(arxiv_ids, force=force)
+    try:
+        method_b = ingest_arxiv_ids_sentence_window(arxiv_ids, force=force)
+    except Exception as exc:
+        # Method A already persisted to Qdrant — surface its real results
+        # instead of a 500 that hides completed work and forces the caller
+        # into a retry loop that only re-runs the (still-broken) Method B.
+        method_b = {
+            "error": str(exc),
+            "requested": arxiv_ids,
+            "indexed": [],
+            "skipped_already_indexed": [],
+        }
     return _merge_dual_ingest(method_a, method_b)
 
 

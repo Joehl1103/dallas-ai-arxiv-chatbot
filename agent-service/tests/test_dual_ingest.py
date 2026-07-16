@@ -131,3 +131,42 @@ def test_merge_dual_ingest_falls_back_to_method_b_when_a_is_empty():
     merged = main._merge_dual_ingest(method_a, method_b)
     assert merged["requested"] == ["2004.04906"]
     assert merged["vector_size"] == 768
+
+
+def test_ingest_returns_method_a_results_when_method_b_raises(client, monkeypatch):
+    """If Method A persists to Qdrant but Method B then raises, the caller must
+    still see Method A's real success state via HTTP 200 — not a 500 that hides
+    completed work and forces a retry loop that only re-runs (the already-broken)
+    Method B."""
+
+    def fake_a(arxiv_ids, force=False):
+        return {
+            "requested": arxiv_ids,
+            "indexed": ["2004.04906"],
+            "skipped_already_indexed": [],
+            "papers_loaded": 1,
+            "total_sections": 10,
+            "total_chunks": 42,
+            "vector_size": 768,
+        }
+
+    def fake_b_raises(arxiv_ids, force=False):
+        raise ValueError("embedding dimension mismatch")
+
+    monkeypatch.setattr(main, "ingest_arxiv_ids", fake_a)
+    monkeypatch.setattr(main, "ingest_arxiv_ids_sentence_window", fake_b_raises)
+
+    response = client.post(
+        "/ingest",
+        json={"arxiv_ids": ["2004.04906"], "force": False},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    # Method A's real results survive Method B's failure.
+    assert body["indexed"] == ["2004.04906"]
+    assert body["total_chunks"] == 42
+    assert body["method_a"]["total_chunks"] == 42
+    # Method B's failure is surfaced, not silently dropped.
+    assert "error" in body["method_b"]
+    assert "embedding dimension mismatch" in body["method_b"]["error"]
