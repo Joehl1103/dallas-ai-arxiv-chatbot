@@ -11,8 +11,9 @@ independent packages plus a repo-level integration suite:
 | `test/integration/` | Cross-service tests that run the real backend over HTTP |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for required Node version, dependency
-install conventions, and PR expectations. See [ROADMAP.md](ROADMAP.md) for
-active multi-PR epics (currently: token streaming, #22) and their slice status.
+install conventions, and PR expectations. See [ROADMAP.md](ROADMAP.md) for the
+active multi-PR epics (token streaming, identity & persistence, corpus & ingest,
+production readiness) and the wider product direction.
 
 ## Running the app with Docker Compose (recommended)
 
