@@ -10,14 +10,21 @@ import App from "./App";
 import * as useChatModule from "@/hooks/use-chat";
 import * as api from "@/lib/api";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 
-// App's header renders ThemeToggle, so the route table tests need
-// ThemeProvider in addition to the router context.
+// App's header renders ThemeToggle (needs ThemeProvider) and AppNav's locked
+// Chat item fires toasts via useToast (needs ToastProvider), so the route
+// table tests provide both in addition to the router context.
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
-        <App />
+        <ToastProvider>
+          <CorpusProvider>
+            <App />
+          </CorpusProvider>
+        </ToastProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );

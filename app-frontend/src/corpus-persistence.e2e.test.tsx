@@ -25,6 +25,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import App from "@/App";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import * as api from "@/lib/api";
 import type { CorpusResponse, IngestResponse } from "@/lib/types";
 
@@ -125,7 +127,11 @@ function renderAppAt(initialPath: string) {
     <StrictMode>
       <MemoryRouter initialEntries={[initialPath]}>
         <ThemeProvider>
-          <App />
+          <ToastProvider>
+            <CorpusProvider>
+              <App />
+            </CorpusProvider>
+          </ToastProvider>
         </ThemeProvider>
       </MemoryRouter>
     </StrictMode>,
@@ -134,7 +140,10 @@ function renderAppAt(initialPath: string) {
 
 // Navigate via the real AppNav menu (hamburger -> menu item), so the test
 // exercises the same navigation path a user takes.
-async function navigateViaMenu(user: ReturnType<typeof userEvent.setup>, itemName: RegExp) {
+async function navigateViaMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  itemName: RegExp,
+) {
   await user.click(screen.getByRole("button", { name: /menu/i }));
   const menu = await screen.findByRole("menu", { name: /main/i });
   await user.click(within(menu).getByRole("menuitem", { name: itemName }));
@@ -147,7 +156,9 @@ describe("corpus persistence across Sources page and chat sidebar", () => {
 
     // Before ingest: the Sources page shows the empty state (paper starts
     // un-indexed and the page filters to indexed:true only).
-    expect(await screen.findByText("No papers ingested yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No papers ingested yet."),
+    ).toBeInTheDocument();
 
     // Ingest.
     await user.click(screen.getByRole("button", { name: /ingest corpus/i }));
@@ -172,9 +183,7 @@ describe("corpus persistence across Sources page and chat sidebar", () => {
     // same GET /corpus, and on mount re-fetches the (now-updated) state.
     expect(await screen.findByText(SEED_TITLE)).toBeInTheDocument();
     // Its status dot should be the "indexed" one.
-    expect(
-      await screen.findByLabelText("indexed"),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText("indexed")).toBeInTheDocument();
   });
 
   it("the ingested paper persists when navigating Sources -> chat -> back to Sources", async () => {
@@ -195,7 +204,9 @@ describe("corpus persistence across Sources page and chat sidebar", () => {
     await navigateViaMenu(user, /sources/i);
     expect(await screen.findByText(SEED_TITLE)).toBeInTheDocument();
     // And NOT the empty state.
-    expect(screen.queryByText("No papers ingested yet.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No papers ingested yet."),
+    ).not.toBeInTheDocument();
   });
 
   it("the chat sidebar reflects the ingested paper on a fresh load of the chat page (simulating reload)", async () => {

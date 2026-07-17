@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router";
 import ChatPage from "./index";
 import * as useChatModule from "@/hooks/use-chat";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import type { ReactNode } from "react";
 
 // Renders are wrapped in MemoryRouter (the header nav uses NavLink, which
@@ -14,7 +16,11 @@ import type { ReactNode } from "react";
 function AllProviders({ children }: { children: ReactNode }) {
   return (
     <MemoryRouter>
-      <ThemeProvider>{children}</ThemeProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <CorpusProvider>{children}</CorpusProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </MemoryRouter>
   );
 }

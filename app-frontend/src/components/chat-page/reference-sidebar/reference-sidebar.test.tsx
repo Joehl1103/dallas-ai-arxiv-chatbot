@@ -16,6 +16,7 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router";
 import ReferenceSidebar from "./index";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import * as api from "@/lib/api";
 import type { CorpusResponse } from "@/lib/types";
 
@@ -58,10 +59,12 @@ afterEach(() => {
 function renderSidebar() {
   return render(
     <MemoryRouter initialEntries={["/chat"]}>
-      <Routes>
-        <Route path="/chat" element={<ReferenceSidebar />} />
-        <Route path="/sources" element={<div>Sources page</div>} />
-      </Routes>
+      <CorpusProvider>
+        <Routes>
+          <Route path="/chat" element={<ReferenceSidebar />} />
+          <Route path="/sources" element={<div>Sources page</div>} />
+        </Routes>
+      </CorpusProvider>
     </MemoryRouter>,
   );
 }
@@ -143,9 +146,7 @@ describe("ReferenceSidebar", () => {
     await screen.findByText(indexedPaper.title);
 
     // The abstract is not shown until the row is expanded.
-    expect(
-      screen.queryByText(indexedPaper.abstract),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(indexedPaper.abstract)).not.toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", {

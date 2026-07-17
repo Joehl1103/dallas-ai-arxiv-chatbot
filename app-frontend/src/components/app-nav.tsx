@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import ThemeToggle from "@/components/theme-toggle";
-import { useCorpus } from "@/hooks/use-corpus";
+import { useCorpusContext } from "@/hooks/corpus-provider";
 import { useToast } from "@/toast";
 
 // Message shown when a user clicks the locked Chat item (issue #97).
@@ -38,8 +38,10 @@ export default function AppNav() {
   const location = useLocation();
   const navigate = useNavigate();
   // Corpus gate signal (issue #97): the Chat item is locked until at least
-  // one paper is indexed. useToast lets a locked click explain why.
-  const { hasCorpus } = useCorpus();
+  // one paper is indexed. Read from the shared CorpusProvider so an ingest on
+  // any surface updates the nav immediately. useToast lets a locked click
+  // explain why.
+  const { hasCorpus } = useCorpusContext();
   const { show } = useToast();
 
   // Close the menu on any click outside the nav container (button + panel).

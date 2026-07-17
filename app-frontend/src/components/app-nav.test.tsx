@@ -14,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "@/theme";
 import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import * as api from "@/lib/api";
 import AppNav from "./app-nav";
 import type { ReactNode } from "react";
@@ -67,7 +68,9 @@ function renderAppNav(initialEntries?: string[]) {
     return (
       <MemoryRouter initialEntries={initialEntries}>
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <CorpusProvider>{children}</CorpusProvider>
+          </ToastProvider>
         </ThemeProvider>
       </MemoryRouter>
     );
@@ -103,9 +106,10 @@ describe("AppNav", () => {
       "aria-current",
       "page",
     );
-    expect(
-      screen.getByRole("menuitem", { name: /chat/i }),
-    ).not.toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("menuitem", { name: /chat/i })).not.toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("marks the Chat item active on the chat route", async () => {

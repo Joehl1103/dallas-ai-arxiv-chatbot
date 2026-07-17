@@ -12,6 +12,8 @@ import ChatGate from "./chat-gate";
 import * as api from "@/lib/api";
 import * as useChatModule from "@/hooks/use-chat";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import type { CorpusResponse } from "@/lib/types";
 
 // One indexed paper — a populated corpus that should unlock chat.
@@ -44,16 +46,21 @@ const emptyCorpus: CorpusResponse = {
 
 // Render ChatGate at /chat with a sibling /sources route, so a redirect to
 // /sources is observable by the marker text that route renders.
-// ChatPage (rendered when the gate unlocks) contains AppNav → ThemeToggle,
-// which reads useTheme(); wrap in ThemeProvider so that context resolves.
+// ChatPage (rendered when the gate unlocks) contains AppNav → ThemeToggle
+// (useTheme) and AppNav's locked-chat toast (useToast); wrap in both providers
+// so those contexts resolve.
 function renderGate() {
   return render(
     <MemoryRouter initialEntries={["/chat"]}>
       <ThemeProvider>
-        <Routes>
-          <Route path="/chat" element={<ChatGate />} />
-          <Route path="/sources" element={<div>SOURCES ROUTE</div>} />
-        </Routes>
+        <ToastProvider>
+          <CorpusProvider>
+            <Routes>
+              <Route path="/chat" element={<ChatGate />} />
+              <Route path="/sources" element={<div>SOURCES ROUTE</div>} />
+            </Routes>
+          </CorpusProvider>
+        </ToastProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );

@@ -15,10 +15,10 @@
 
 import { Navigate } from "react-router";
 import ChatPage from "./index";
-import { useCorpus } from "@/hooks/use-corpus";
+import { useCorpusContext } from "@/hooks/corpus-provider";
 
 export default function ChatGate() {
-  const { isLoading, hasCorpus } = useCorpus();
+  const { isLoading, hasCorpus } = useCorpusContext();
 
   // Wait for the corpus to resolve before deciding, so we never flash chat
   // then redirect (or redirect then reveal chat).

@@ -10,6 +10,8 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import HomePage from "./index";
 import type { ReactNode } from "react";
 
@@ -19,7 +21,11 @@ import type { ReactNode } from "react";
 function AllProviders({ children }: { children: ReactNode }) {
   return (
     <MemoryRouter>
-      <ThemeProvider>{children}</ThemeProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <CorpusProvider>{children}</CorpusProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </MemoryRouter>
   );
 }
@@ -77,9 +83,7 @@ describe("HomePage", () => {
   it("renders a real stack summary sentence instead of the mockup's bracketed placeholder", () => {
     renderHomePage();
 
-    expect(
-      screen.getByText(/ollama/i, { selector: "p" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/ollama/i, { selector: "p" })).toBeInTheDocument();
   });
 
   it("renders footer credit links that open safely in a new tab", () => {
