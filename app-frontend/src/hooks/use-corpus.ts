@@ -8,7 +8,7 @@
 // this hook — neither holds its own copy of the paper list or a bare id
 // array; every paper the frontend knows about comes from here.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchCorpus } from "@/lib/api";
 import type { CorpusPaper } from "@/lib/types";
 
@@ -17,17 +17,40 @@ export function useCorpus() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  // Monotonic id for each load() call. Every fetch captures the id it was
+  // started with; when it settles, it only writes state if it is STILL the
+  // latest load. This guards against overlapping requests (StrictMode's
+  // double-mount, or fast navigation away and back) where an earlier, slower
+  // fetch could otherwise resolve LAST and clobber a newer request's result —
+  // the race behind the "corpus loads once then goes empty" bug.
+  const latestRequestId = useRef(0);
+
   // Run one fetch, updating loading/error/papers state from its outcome.
   // Wrapped in useCallback so it has a stable identity for the effect below
   // and so callers (a manual "retry" button) can call it directly.
   const load = useCallback(async (signal?: AbortSignal) => {
+    latestRequestId.current = latestRequestId.current + 1;
+    const requestId = latestRequestId.current;
+
+    // True only while this call is still the most recent one. A stale call
+    // (a newer load() has since started) must not touch state.
+    function isLatest() {
+      return requestId === latestRequestId.current;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
       const response = await fetchCorpus(signal);
+      if (!isLatest()) {
+        return;
+      }
       setPapers(response.papers);
       setIsLoading(false);
     } catch (caught) {
+      if (!isLatest()) {
+        return;
+      }
       if (caught instanceof DOMException && caught.name === "AbortError") {
         // The unmount cleanup below aborts on purpose; still clear loading
         // so a later call on the same hook instance never gets stuck.
