@@ -81,6 +81,49 @@ describe("createAgentClient", () => {
     expect((error as AgentServiceError).message).toMatch(/collection missing/)
   })
 
+  test("a non-2xx response with a JSON detail also populates AgentServiceError.detail with the raw text", async () => {
+    // `detail` is the raw agent-supplied string, kept separate from the
+    // composed `message` so callers can pattern-match on it without
+    // depending on the exact wording/format of the composed message.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            detail:
+              "Agent did not answer via the corpus RAG tool: Deep Agent graph did not produce a valid answer_corpus_question result for query: 'foo'",
+          },
+          502,
+        ),
+      ),
+    )
+
+    const client = createAgentClient({ baseUrl: "http://agent:8000" })
+    const error = await client.ask({ query: "q" }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(AgentServiceError)
+    expect((error as AgentServiceError).status).toBe(502)
+    expect((error as AgentServiceError).detail).toBe(
+      "Agent did not answer via the corpus RAG tool: Deep Agent graph did not produce a valid answer_corpus_question result for query: 'foo'",
+    )
+  })
+
+  test("a non-2xx response with a non-JSON body leaves AgentServiceError.detail undefined", async () => {
+    // Falls back to statusText for the composed message when there's no
+    // parseable JSON body — `detail` should stay undefined in that case, not
+    // get populated with the statusText fallback.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("not json", { status: 500 })),
+    )
+
+    const client = createAgentClient({ baseUrl: "http://agent:8000" })
+    const error = await client.ask({ query: "q" }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(AgentServiceError)
+    expect((error as AgentServiceError).detail).toBeUndefined()
+  })
+
   test("a fetch rejection throws AgentServiceError with no status", async () => {
     vi.stubGlobal(
       "fetch",

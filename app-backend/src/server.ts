@@ -53,6 +53,47 @@ function sendEmptyCorpusError(response: Response) {
   response.status(409).json(body);
 }
 
+// The agent's Deep Agent graph (agent-service/agentic_rag/) can finish a run
+// without ever calling the corpus RAG tool — e.g. the model decided the
+// question didn't need retrieval. The agent service reports this as a 502
+// whose `detail` starts with this exact prefix (see
+// agent-service/agentic_rag/invoke.py, AgentSkippedRagError). The raw detail
+// is developer-facing ("Deep Agent graph did not produce a valid
+// answer_corpus_question result for query: '...'"), so — same reasoning as
+// the empty-corpus 409 above — the backend substitutes its own user-facing
+// wording rather than forwarding the agent's raw text to the chat UI.
+const SKIPPED_RAG_MESSAGE =
+  "I couldn't ground an answer in the corpus for that question. Try rephrasing it to be more specific about the papers.";
+
+// The exact prefix the agent service uses for a skipped-RAG 502's `detail`
+// field. Matched via startsWith() rather than an exact-equality check, since
+// the rest of the detail string carries the specific query that was asked.
+const SKIPPED_RAG_DETAIL_PREFIX =
+  "Agent did not answer via the corpus RAG tool:";
+
+// True when the agent's error means "the graph finished without calling the
+// corpus RAG tool" (HTTP 502 with the specific detail prefix above). Matching
+// on `error.detail` (the agent's raw JSON field) rather than the composed
+// `message` keeps this check independent of the message's exact formatting.
+function isSkippedRagError(error: AgentServiceError): boolean {
+  if (error.status !== 502) {
+    return false;
+  }
+  if (error.detail === undefined) {
+    return false;
+  }
+  return error.detail.startsWith(SKIPPED_RAG_DETAIL_PREFIX);
+}
+
+// Respond with the distinct skipped-RAG error: still HTTP 502 (the agent did
+// fail to answer), but with the friendly message instead of the agent's raw
+// developer-facing detail, and no ingest hint — ingesting more papers won't
+// fix a case where the model chose not to call the RAG tool at all.
+function sendSkippedRagError(response: Response) {
+  const body: ErrorResponse = { error: SKIPPED_RAG_MESSAGE };
+  response.status(502).json(body);
+}
+
 // Handle an error that isn't an AgentServiceError — a bug or an unexpected
 // runtime failure. Log it server-side and return a generic JSON 500, so API
 // clients still get the JSON ErrorResponse shape rather than the HTML page
@@ -107,6 +148,12 @@ export function createApp(deps: AppDeps): Express {
         // a specific message, not the generic 502 upstream-failure path.
         if (isEmptyCorpusError(error)) {
           sendEmptyCorpusError(response);
+          return;
+        }
+        // Next check the skipped-RAG case — also a 502, but with its own
+        // friendly wording instead of the generic upstream-failure path.
+        if (isSkippedRagError(error)) {
+          sendSkippedRagError(response);
           return;
         }
         sendAgentError(response, error, true);
