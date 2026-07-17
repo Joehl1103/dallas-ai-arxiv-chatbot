@@ -36,6 +36,13 @@ const sampleCorpus: CorpusResponse = {
   ],
 };
 
+// The subset of sampleCorpus that actually renders: SourcesPage filters to
+// indexed papers only (issue #86), so tests asserting on "every paper shown"
+// must use this rather than the full mixed-status fixture.
+const indexedPapers = sampleCorpus.papers.filter((paper) => {
+  return paper.indexed === true;
+});
+
 function AllProviders({ children }: { children: ReactNode }) {
   return (
     <MemoryRouter>
@@ -54,7 +61,7 @@ describe("SourcesPage", () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
     render(<SourcesPage />, { wrapper: AllProviders });
 
-    for (const paper of sampleCorpus.papers) {
+    for (const paper of indexedPapers) {
       expect(await screen.findByText(paper.title)).toBeInTheDocument();
       expect(
         screen.getByText(`arXiv:${paper.arxiv_id}`),
@@ -66,7 +73,7 @@ describe("SourcesPage", () => {
     vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
     render(<SourcesPage />, { wrapper: AllProviders });
 
-    await screen.findByText(sampleCorpus.papers[0].title);
+    await screen.findByText(indexedPapers[0].title);
 
     const arxivLinks = screen.getAllByRole("link", {
       name: /^View .+ on arXiv$/,
@@ -74,12 +81,12 @@ describe("SourcesPage", () => {
     const ar5ivLinks = screen.getAllByRole("link", {
       name: /^View .+ on ar5iv$/,
     });
-    expect(arxivLinks.length).toBe(sampleCorpus.papers.length);
-    expect(ar5ivLinks.length).toBe(sampleCorpus.papers.length);
+    expect(arxivLinks.length).toBe(indexedPapers.length);
+    expect(ar5ivLinks.length).toBe(indexedPapers.length);
 
     expect(arxivLinks[0]).toHaveAttribute(
       "href",
-      `https://arxiv.org/abs/${sampleCorpus.papers[0].arxiv_id}`,
+      `https://arxiv.org/abs/${indexedPapers[0].arxiv_id}`,
     );
   });
 
@@ -111,6 +118,31 @@ describe("SourcesPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/couldn't load papers/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders only the indexed papers, hiding not-yet-indexed ones", async () => {
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
+    render(<SourcesPage />, { wrapper: AllProviders });
+
+    // sampleCorpus[0] is indexed: true, sampleCorpus[1] is indexed: false.
+    expect(await screen.findByText(sampleCorpus.papers[0].title)).toBeInTheDocument();
+    expect(
+      screen.queryByText(sampleCorpus.papers[1].title),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows "No papers ingested yet." when no papers are indexed', async () => {
+    const noneIndexed: CorpusResponse = {
+      papers: sampleCorpus.papers.map((paper) => {
+        return { ...paper, indexed: false };
+      }),
+    };
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue(noneIndexed);
+    render(<SourcesPage />, { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(screen.getByText("No papers ingested yet.")).toBeInTheDocument();
     });
   });
 });

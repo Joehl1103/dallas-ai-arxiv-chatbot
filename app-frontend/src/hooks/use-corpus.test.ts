@@ -73,6 +73,62 @@ describe("useCorpus", () => {
     expect(result.current.papers).toEqual([]);
   });
 
+  it("clears isLoading when a fetch is aborted, instead of leaving it stuck true", async () => {
+    // Simulate fetchCorpus rejecting with an AbortError, the same shape the
+    // browser's fetch throws when its AbortSignal fires (e.g. a component
+    // unmounting mid-request). isLoading must still settle to false so a
+    // later call to the same hook instance isn't permanently stuck loading.
+    vi.spyOn(api, "fetchCorpus").mockRejectedValue(
+      new DOMException("The operation was aborted.", "AbortError"),
+    );
+
+    const { result } = renderHook(() => useCorpus());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(result.current.papers).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("ignores a stale in-flight fetch that resolves after a newer one (overlapping loads)", async () => {
+    // Reproduces the real dev-browser race behind the reported bug: two loads
+    // overlap (StrictMode double-mount, or fast navigation away and back), and
+    // the EARLIER request resolves LAST. The hook must reflect the NEWEST
+    // request's result, never let a stale earlier response win.
+    //
+    // load #1 -> resolves to an EMPTY corpus, but slowly (arrives last)
+    // load #2 -> resolves to the real papers, quickly (arrives first)
+    // Final state must be the real papers, not the stale empty result.
+    let resolveFirst: (value: CorpusResponse) => void = () => {};
+    const firstResponse = new Promise<CorpusResponse>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const emptyCorpus: CorpusResponse = { papers: [] };
+
+    vi.spyOn(api, "fetchCorpus")
+      .mockReturnValueOnce(firstResponse) // load #1: pending, resolves later
+      .mockResolvedValueOnce(sampleCorpus); // load #2: resolves right away
+
+    const { result } = renderHook(() => useCorpus());
+
+    // Kick off a second (newer) load while the first is still pending, then let
+    // it settle to the real papers.
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.papers).toEqual(sampleCorpus.papers);
+
+    // Now the STALE first request finally resolves (to empty). It must NOT
+    // overwrite the newer result.
+    await act(async () => {
+      resolveFirst(emptyCorpus);
+      await firstResponse;
+    });
+
+    expect(result.current.papers).toEqual(sampleCorpus.papers);
+  });
+
   it("refetch() re-runs fetchCorpus and can recover from a prior error", async () => {
     vi.spyOn(api, "fetchCorpus")
       .mockRejectedValueOnce(new Error("boom"))

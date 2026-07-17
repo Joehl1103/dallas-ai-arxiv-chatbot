@@ -56,8 +56,12 @@ export function useChat() {
           sources: response.sources,
           status: "done",
         });
-      } catch {
-        patchMessage(assistantId, { status: "error" });
+      } catch (caught) {
+        // Thread the specific backend error message (e.g. the empty-corpus
+        // 409) through to the UI, so AssistantBubble can show it instead of
+        // a generic "Something went wrong." fallback.
+        const text = caught instanceof Error ? caught.message : undefined;
+        patchMessage(assistantId, { status: "error", errorMessage: text });
       } finally {
         setIsSending(false);
       }
@@ -103,6 +107,7 @@ export function useChat() {
       content: "",
       status: "pending",
       sources: undefined,
+      errorMessage: undefined,
     });
     await runSend(query, historyToSend, assistantMessage.id);
   }, [messages, runSend, patchMessage]);

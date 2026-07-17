@@ -23,6 +23,9 @@ export default function AssistantBubble({
   onOpenSource: (source: Source) => void;
 }) {
   const isError = message.status === "error";
+  // Prefer the specific backend error message (e.g. the empty-corpus 409)
+  // over a generic fallback, so the user knows what actually went wrong.
+  const errorText = message.errorMessage ?? "Something went wrong.";
 
   return (
     <div className="flex items-start" style={{ gap: "11px" }}>
@@ -55,9 +58,7 @@ export default function AssistantBubble({
         {/* Error state: inline message + Retry button */}
         {isError && (
           <div className="mt-2">
-            <span className="text-sm text-destructive">
-              Something went wrong.{" "}
-            </span>
+            <span className="text-sm text-destructive">{errorText} </span>
             <Button variant="ghost" size="sm" onClick={onRetry}>
               Retry
             </Button>

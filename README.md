@@ -40,11 +40,18 @@ service to rerun that install — `docker compose -f docker-compose.dev.yaml up`
 restart <service>`. No `--build` needed; that's only for changes to a
 `dev.Dockerfile` or its base image.
 
-Seed the vector database once before the first chat (same as below):
+Seed the vector database once before the first chat. Either click **Ingest
+corpus** on the frontend's Sources page (`/sources`), or call the endpoint
+directly:
 
 ```bash
 curl -X POST http://localhost:3001/api/ingest -H 'Content-Type: application/json' -d '{}'
 ```
+
+Until the corpus is seeded, the Sources page and the chat's reference sidebar
+show "No papers ingested yet." (they list only papers actually indexed, not
+the seed set), and asking a question returns a clear "ingest the corpus first"
+message in the chat rather than an error.
 
 Under Compose, services address each other by name: the backend reaches the
 agent at `http://agent:8000` and Postgres at `postgres:5432`, and the agent
@@ -87,7 +94,9 @@ cd app-frontend && npm install && npm run dev
 ```
 
 Before the first chat, seed the vector database (one-time; takes a few
-minutes — it downloads and embeds the agent service's default paper set):
+minutes — it downloads and embeds the agent service's default paper set).
+Click **Ingest corpus** on the Sources page (`/sources`), or call the endpoint
+directly:
 
 ```bash
 curl -X POST http://localhost:3001/api/ingest -H 'Content-Type: application/json' -d '{}'

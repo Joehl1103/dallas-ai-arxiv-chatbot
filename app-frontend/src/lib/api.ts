@@ -27,11 +27,29 @@ export async function askApi(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(errorMessage);
   }
 
   const data: AskResponse = await response.json();
   return data;
+}
+
+// Reads a specific error message out of a non-OK response body, e.g. the
+// backend's 409 "No papers are ingested yet..." body. Falls back to a
+// generic status message if the body isn't JSON or has no `error` field, so
+// callers always get a usable Error either way.
+async function readErrorMessage(response: Response): Promise<string> {
+  const fallback = `Backend responded with status ${response.status}`;
+  try {
+    const body: { error?: string } | null = await response.json();
+    if (body && body.error) {
+      return body.error;
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 // Asks the backend to ingest the given arXiv papers into the vector store.
@@ -50,7 +68,8 @@ export async function ingestApi(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(errorMessage);
   }
 
   const data: IngestResponse = await response.json();
@@ -71,7 +90,8 @@ export async function fetchCorpus(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(errorMessage);
   }
 
   const data: CorpusResponse = await response.json();

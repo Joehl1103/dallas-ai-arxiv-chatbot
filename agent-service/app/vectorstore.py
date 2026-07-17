@@ -17,6 +17,19 @@ COLLECTION_SENTENCE_WINDOW = "papers_sentence_window"
 VECTOR_DB_PATH = "./qdrant_data"
 
 
+class EmptyCorpusError(RuntimeError):
+    """Raised when a search is attempted against a Qdrant collection that
+    does not exist yet — i.e. no papers have ever been ingested.
+
+    This is a semantic "nothing to search" signal, distinct from a normal
+    zero-hit search (an existing-but-empty collection just returns no
+    chunks, which is not an error). Callers (ultimately POST /ask in
+    app/main.py) are expected to map this to a client-facing "ingest the
+    corpus first" response rather than letting the raw Qdrant
+    "Collection not found" error surface as an opaque 500.
+    """
+
+
 @lru_cache(maxsize=1)
 def get_qdrant_client() -> QdrantClient:
     return QdrantClient(path=VECTOR_DB_PATH)
@@ -138,6 +151,40 @@ def upsert_chunks(points: list[PointStruct], collection_name: str = COLLECTION_N
     return len(points)
 
 
+def corpus_is_empty(collection_name: str = COLLECTION_NAME) -> bool:
+    """
+    Return True if there is nothing to search in the given collection.
+
+    Two ways the corpus can have nothing to search, both meaning "ingest
+    first" to the user:
+      1. the collection was never created (a truly fresh machine), which
+         would otherwise blow up with a raw "Collection not found" error
+         deep in the Qdrant client; and
+      2. the collection exists but holds zero points (created once, then
+         emptied or never populated) — the common state before a first
+         ingest, which would otherwise return no chunks and let the agent
+         answer with no context at all.
+
+    Extracted out of search_chunks so callers that need to know "is there
+    anything to search" ahead of time (e.g. POST /ask's pre-flight check,
+    issue #86) can ask the same question without duplicating the logic.
+
+    Example:
+        if corpus_is_empty():
+            raise EmptyCorpusError("Collection papers has no ingested papers.")
+    """
+    client = get_qdrant_client()
+
+    if not client.collection_exists(collection_name):
+        return True
+
+    point_count = client.count(collection_name=collection_name).count
+    if point_count == 0:
+        return True
+
+    return False
+
+
 def search_chunks(
     query_vector: list[float],
     limit: int,
@@ -149,6 +196,13 @@ def search_chunks(
     if limit <= 0:
         return []
 
+    # See corpus_is_empty() for the two cases this covers. Both raise
+    # EmptyCorpusError so POST /ask/sentence-window (which calls this
+    # function directly) can return the same clear 409.
+    if corpus_is_empty(collection_name):
+        raise EmptyCorpusError(f"Collection {collection_name} has no ingested papers.")
+
+    client = get_qdrant_client()
     query_filter: Filter | None = None
     if arxiv_id:
         query_filter = Filter(
@@ -160,7 +214,6 @@ def search_chunks(
             ]
         )
 
-    client = get_qdrant_client()
     response = client.query_points(
         collection_name=collection_name,
         query=query_vector,

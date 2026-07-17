@@ -17,7 +17,12 @@ from app.metrics import record_cache, record_request, snapshot
 from app.settings import DEFAULT_ARXIV_IDS, get_settings
 from app.system_metrics import get_gpu_metrics, get_system_metrics
 from app.agents.gate import Intent, classify_intent
-from app.vectorstore import list_indexed_arxiv_ids, list_indexed_papers
+from app.vectorstore import (
+    EmptyCorpusError,
+    corpus_is_empty,
+    list_indexed_arxiv_ids,
+    list_indexed_papers,
+)
 from app.arxiv_metadata import fetch_metadata
 
 app = FastAPI(title="ArXivRAG Backend")
@@ -277,9 +282,25 @@ def ask(request: AskRequest) -> AskResult:
     tool result, ask_via_graph raises AgentSkippedRagError. We do NOT fall
     back to the linear pipeline in that case — we fail loudly with a 502 so
     a misbehaving agent is visible instead of silently masked.
+
+    If the `papers` collection has never been ingested, this route checks
+    for that BEFORE invoking the graph at all (issue #86 follow-up) and
+    raises EmptyCorpusError itself — a distinct 409 signal ("ingest first").
+    This check is deterministic: it no longer depends on the graph's LLM
+    deciding to call the RAG tool (which also raises EmptyCorpusError, deep
+    in search_chunks, for the /ask/sentence-window path). Without the
+    pre-flight check, an LLM that never called the tool would fall through
+    to the 502 "agent misbehaved" branch below instead of the correct 409.
     """
     try:
+        if corpus_is_empty():
+            raise EmptyCorpusError("Collection papers has no ingested papers.")
         return ask_via_graph(request.query, k=request.k, arxiv_id=request.arxiv_id)
+    except EmptyCorpusError:
+        raise HTTPException(
+            status_code=409,
+            detail="No papers are ingested yet. Ingest the corpus before asking questions.",
+        )
     except AgentSkippedRagError as error:
         raise HTTPException(
             status_code=502,

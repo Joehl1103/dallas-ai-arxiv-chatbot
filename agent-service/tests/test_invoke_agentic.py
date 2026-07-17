@@ -17,6 +17,13 @@ Contract under test:
   - A non-greeting query where the graph never called the tool (or the tool
     output can't be parsed) raises `AgentSkippedRagError` — there is no
     silent fallback to the linear pipeline anymore.
+  - A non-greeting query where the corpus collection doesn't exist yet
+    (issue #86) raises `EmptyCorpusError`. LangGraph's ToolNode re-raises
+    unhandled tool exceptions by default (verified against the installed
+    langgraph package: `_default_handle_tool_errors` re-raises anything
+    that isn't a `ToolInvocationError`), so `graph.invoke(...)` itself
+    raises — `ask_via_graph` must let that exception through rather than
+    swallowing it or mapping it to AgentSkippedRagError.
 """
 from __future__ import annotations
 
@@ -47,7 +54,28 @@ class _FakeGraph:
         return {"messages": self.messages}
 
 
-def _install_fake_agent_module(monkeypatch: pytest.MonkeyPatch, graph: _FakeGraph) -> None:
+class _FakeGraphRaisingOnInvoke:
+    """Stand-in for a compiled graph whose tool node re-raised an exception.
+
+    Mirrors what LangGraph's real ToolNode does when a tool raises an
+    exception type it doesn't specifically handle (the default
+    `handle_tool_errors` callable re-raises anything that isn't a
+    `ToolInvocationError` — see module docstring): the exception escapes
+    `graph.invoke(...)` itself, rather than coming back as a ToolMessage.
+    """
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+        self.invoke_calls: list[dict] = []
+
+    def invoke(self, state: dict) -> dict:
+        self.invoke_calls.append(state)
+        raise self.error
+
+
+def _install_fake_agent_module(
+    monkeypatch: pytest.MonkeyPatch, graph: _FakeGraph | _FakeGraphRaisingOnInvoke
+) -> None:
     """Register a fake `agentic_rag.agent` module so the lazy
     `from agentic_rag.agent import graph` import inside `ask_via_graph`
     resolves to our fake graph instead of importing the real module
@@ -145,3 +173,26 @@ def test_empty_message_list_raises_agent_skipped_rag_error(monkeypatch: pytest.M
 
     with pytest.raises(AgentSkippedRagError):
         ask_via_graph("How is DPR trained?")
+
+
+# --- Empty corpus: no papers ever ingested (issue #86) -------------------------
+
+
+def test_empty_corpus_error_propagates_out_of_graph_invoke(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When the `papers` collection doesn't exist, the RAG tool raises
+    EmptyCorpusError. LangGraph's ToolNode re-raises unhandled tool
+    exceptions by default, so graph.invoke(...) itself raises — and
+    ask_via_graph must let that propagate rather than mapping it to
+    AgentSkippedRagError or swallowing it."""
+    from agentic_rag.invoke import ask_via_graph
+    from app.vectorstore import EmptyCorpusError
+
+    fake_graph = _FakeGraphRaisingOnInvoke(
+        EmptyCorpusError("Collection papers has no ingested papers.")
+    )
+    _install_fake_agent_module(monkeypatch, fake_graph)
+
+    with pytest.raises(EmptyCorpusError):
+        ask_via_graph("How is DPR trained?")
+
+    assert fake_graph.invoke_calls, "expected the graph to have been invoked"
