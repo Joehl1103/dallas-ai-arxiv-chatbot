@@ -5,14 +5,16 @@
 // to make room for it.
 import { Routes, Route, Navigate } from "react-router";
 import HomePage from "@/components/home-page";
-import ChatPage from "@/components/chat-page";
+import ChatGate from "@/components/chat-page/chat-gate";
 import SourcesPage from "@/components/sources-page";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/chat" element={<ChatPage />} />
+      {/* /chat is guarded by ChatGate: an empty corpus redirects to /sources
+          (issue #97). ChatGate renders ChatPage once a paper is indexed. */}
+      <Route path="/chat" element={<ChatGate />} />
       <Route path="/sources" element={<SourcesPage />} />
       {/* Unknown paths fall back to the home page. */}
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -5,23 +5,25 @@
 // arXiv id (mono), a status dot, and a chevron that expands the row to reveal
 // the paper's real arXiv abstract.
 //
-// Papers come from useCorpus (GET /api/corpus, issue #65) — there is no
-// hardcoded title/id map anymore. GET /api/corpus returns the full seed set
-// regardless of ingestion status, so this sidebar filters down to
+// Papers come from the shared CorpusProvider (GET /api/corpus, issue #65) —
+// there is no hardcoded title/id map anymore. GET /api/corpus returns the full
+// seed set regardless of ingestion status, so this sidebar filters down to
 // `indexed: true` papers itself (issue #86) — otherwise the seed set would
 // appear present in the chat before anything has actually been ingested,
-// matching the empty state shown on the Sources page. A missing abstract (the
-// agent's graceful-degradation shape, e.g. arXiv was unreachable) shows a
-// fallback message instead of an empty box.
+// matching the empty state shown on the Sources page. Reading from the shared
+// context (issue #97) means an ingest on the Sources page is reflected here
+// without a remount. A missing abstract (the agent's graceful-degradation
+// shape, e.g. arXiv was unreachable) shows a fallback message instead of an
+// empty box.
 
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { useCorpus } from "@/hooks/use-corpus";
+import { useCorpusContext } from "@/hooks/corpus-provider";
 import type { CorpusPaper } from "@/lib/types";
 
 export default function ReferenceSidebar() {
   const [expanded, setExpanded] = useState(true);
-  const { papers, isLoading, error } = useCorpus();
+  const { papers, isLoading, error } = useCorpusContext();
   const navigate = useNavigate();
 
   // Only papers Qdrant actually has indexed should show as "available" — the

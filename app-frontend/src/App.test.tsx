@@ -10,14 +10,21 @@ import App from "./App";
 import * as useChatModule from "@/hooks/use-chat";
 import * as api from "@/lib/api";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 
-// App's header renders ThemeToggle, so the route table tests need
-// ThemeProvider in addition to the router context.
+// App's header renders ThemeToggle (needs ThemeProvider) and AppNav's locked
+// Chat item fires toasts via useToast (needs ToastProvider), so the route
+// table tests provide both in addition to the router context.
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
-        <App />
+        <ToastProvider>
+          <CorpusProvider>
+            <App />
+          </CorpusProvider>
+        </ToastProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -49,9 +56,36 @@ describe("App routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the chat page at /chat", () => {
+  it("renders the chat page at /chat when the corpus has an indexed paper", async () => {
+    // /chat is now gated by ChatGate (issue #97): it renders the chat UI only
+    // when at least one paper is indexed, otherwise it redirects to /sources.
+    // Seed one indexed paper so the gate lets chat through.
+    vi.spyOn(api, "fetchCorpus").mockResolvedValue({
+      papers: [
+        {
+          arxiv_id: "2004.04906",
+          title: "Dense Passage Retrieval for Open-Domain Question Answering",
+          abstract: "",
+          authors: [],
+          published: "",
+          indexed: true,
+        },
+      ],
+    });
     renderAt("/chat");
-    expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
+    expect(
+      await screen.findByText("How can I help you today?"),
+    ).toBeInTheDocument();
+  });
+
+  it("redirects /chat to /sources when the corpus is empty", async () => {
+    // Default beforeEach mock returns an empty corpus, so the gate redirects.
+    // "No papers ingested yet." is the Sources page's empty-state marker.
+    renderAt("/chat");
+    expect(
+      await screen.findByText("No papers ingested yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("How can I help you today?")).toBeNull();
   });
 
   it("renders the sources page at /sources", async () => {

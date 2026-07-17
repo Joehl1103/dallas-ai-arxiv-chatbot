@@ -18,8 +18,13 @@ import { ingestApi } from "@/lib/api";
  */
 export default function IngestButton({
   onIngested,
+  onIngestStart,
 }: {
   onIngested: () => void;
+  // Fired the instant ingestion begins (before the network call), so the
+  // caller can snapshot pre-ingest state — e.g. whether chat was still locked
+  // (issue #97). Optional so other callers need not supply it.
+  onIngestStart?: () => void;
 }) {
   const [isIngesting, setIsIngesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +44,11 @@ export default function IngestButton({
   async function handleClick() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
+
+    // Let the caller snapshot pre-ingest state before anything changes.
+    if (onIngestStart) {
+      onIngestStart();
+    }
 
     setIsIngesting(true);
     setError(null);

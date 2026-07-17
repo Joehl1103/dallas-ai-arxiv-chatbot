@@ -7,6 +7,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import ThemeToggle from "@/components/theme-toggle";
+import { useCorpusContext } from "@/hooks/corpus-provider";
+import { useToast } from "@/toast";
+
+// Message shown when a user clicks the locked Chat item (issue #97).
+const CHAT_LOCKED_MESSAGE = "Ingest at least one paper to start chatting";
 
 // One menu entry.
 interface MenuItem {
@@ -15,11 +20,15 @@ interface MenuItem {
   // Matches the current route exactly, mirroring NavLink's `end` prop —
   // "/" would otherwise match every path as a prefix.
   matchExact?: boolean;
+  // When true, this item is locked while the corpus is empty (issue #97):
+  // it shows a lock affordance and, when clicked, fires a toast instead of
+  // navigating. Only the Chat item is gated this way.
+  gated?: boolean;
 }
 
 const MENU_ITEMS: MenuItem[] = [
   { label: "Home", to: "/", matchExact: true },
-  { label: "Chat", to: "/chat" },
+  { label: "Chat", to: "/chat", gated: true },
   { label: "Sources", to: "/sources" },
 ];
 
@@ -28,6 +37,15 @@ export default function AppNav() {
   const containerRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  // Corpus gate signal (issue #97): the Chat item is locked until at least
+  // one paper is indexed. Read from the shared CorpusProvider so an ingest on
+  // any surface updates the nav immediately. useToast lets a locked click
+  // explain why.
+  // isLoading gates the lock: hasCorpus is false while the corpus is still
+  // loading, so locking off !hasCorpus alone would flash the lock (and could
+  // fire a spurious toast) before we know whether the corpus is populated.
+  const { hasCorpus, isLoading } = useCorpusContext();
+  const { show } = useToast();
 
   // Close the menu on any click outside the nav container (button + panel).
   useEffect(() => {
@@ -48,9 +66,24 @@ export default function AppNav() {
     };
   }, [menuOpen]);
 
-  // Navigate to the clicked item's route and close the menu.
+  // Whether this item is currently locked: a gated item (Chat) once the corpus
+  // has loaded and has no indexed paper. While the corpus is still loading we
+  // treat the item as unlocked so a populated corpus never flashes as locked.
+  function isLocked(item: MenuItem): boolean {
+    if (isLoading) {
+      return false;
+    }
+    return item.gated === true && !hasCorpus;
+  }
+
+  // Handle a menu-item click. A locked item does not navigate — it fires a
+  // toast explaining why chat is unavailable. Either way the menu closes.
   function selectItem(item: MenuItem) {
-    navigate(item.to);
+    if (isLocked(item)) {
+      show(CHAT_LOCKED_MESSAGE);
+    } else {
+      navigate(item.to);
+    }
     setMenuOpen(false);
   }
 
@@ -87,17 +120,34 @@ export default function AppNav() {
           >
             {MENU_ITEMS.map((item) => {
               const active = isActive(item);
+              const locked = isLocked(item);
               return (
                 <button
                   key={item.label}
                   type="button"
                   role="menuitem"
                   aria-current={active ? "page" : undefined}
+                  // aria-disabled (not the disabled attribute) so the locked
+                  // Chat item still receives the click that fires the toast,
+                  // while assistive tech announces it as unavailable.
+                  aria-disabled={locked ? true : undefined}
                   onClick={() => selectItem(item)}
                   className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-accent"
                 >
                   <span className="flex-1">{item.label}</span>
-                  {active && (
+                  {locked && (
+                    // Lock glyph + "Locked" badge, matching the gated mockup.
+                    <span
+                      aria-hidden="true"
+                      className="flex items-center gap-1 text-[10px] text-muted-foreground"
+                    >
+                      <span>🔒</span>
+                      <span className="rounded bg-muted px-1 py-0.5">
+                        Locked
+                      </span>
+                    </span>
+                  )}
+                  {active && !locked && (
                     <span
                       aria-hidden="true"
                       className="h-1.5 w-1.5 rounded-full bg-green-500"
