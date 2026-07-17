@@ -42,6 +42,7 @@ def test_ask_returns_graph_result_on_success(client, monkeypatch):
         calls.append({"query": query, "k": k, "arxiv_id": arxiv_id})
         return expected
 
+    monkeypatch.setattr(main, "corpus_is_empty", lambda: False)
     monkeypatch.setattr(main, "ask_via_graph", fake_ask_via_graph)
 
     response = client.post(
@@ -57,6 +58,7 @@ def test_ask_returns_greeting_from_graph(client, monkeypatch):
     """The greeting response still comes back as a normal 200, sourced from
     ask_via_graph (which owns Gate 1 internally)."""
     greeting = AskResult(answer="Hello! I'm your research paper assistant. ", sources=[])
+    monkeypatch.setattr(main, "corpus_is_empty", lambda: False)
     monkeypatch.setattr(main, "ask_via_graph", lambda query, *, k, arxiv_id: greeting)
 
     response = client.post("/ask", json={"query": "hi"})
@@ -74,6 +76,7 @@ def test_ask_returns_502_when_agent_skips_rag_tool(client, monkeypatch):
     def raise_skip(query, *, k, arxiv_id):
         raise AgentSkippedRagError("graph did not call answer_corpus_question")
 
+    monkeypatch.setattr(main, "corpus_is_empty", lambda: False)
     monkeypatch.setattr(main, "ask_via_graph", raise_skip)
 
     response = client.post("/ask", json={"query": "How is DPR trained?"})
@@ -91,6 +94,7 @@ def test_ask_returns_409_when_corpus_is_empty(client, monkeypatch):
     def raise_empty_corpus(query, *, k, arxiv_id):
         raise EmptyCorpusError("Collection papers has no ingested papers.")
 
+    monkeypatch.setattr(main, "corpus_is_empty", lambda: False)
     monkeypatch.setattr(main, "ask_via_graph", raise_empty_corpus)
 
     response = client.post("/ask", json={"query": "How is DPR trained?"})
