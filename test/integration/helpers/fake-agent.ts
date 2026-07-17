@@ -18,7 +18,8 @@ import http from "node:http";
 
 // A canned /ask result, shaped like the agent's AskResult with full citations.
 export const FAKE_ASK_RESULT = {
-  answer: "Dense passage retrieval replaces sparse retrieval with dense embeddings [1]",
+  answer:
+    "Dense passage retrieval replaces sparse retrieval with dense embeddings [1]",
   sources: [
     {
       n: 1,
@@ -51,7 +52,8 @@ export const FAKE_CORPUS_RESULT = {
     {
       arxiv_id: "2004.04906",
       title: "Dense Passage Retrieval for Open-Domain Question Answering",
-      abstract: "Open-domain question answering relies on efficient passage retrieval...",
+      abstract:
+        "Open-domain question answering relies on efficient passage retrieval...",
       authors: ["Vladimir Karpukhin", "Barlas Oguz"],
       published: "2020-04-10T17:59:15Z",
       indexed: true,
@@ -113,11 +115,29 @@ function cloneSeedPapers(seedIndexed: boolean) {
 // Build the request handler for stateful mode: a closure over a mutable
 // `papers` array that /corpus reads, /ingest mutates, and /ask inspects.
 function createStatefulHandler(seedIndexed: boolean) {
-  const papers = cloneSeedPapers(seedIndexed);
+  // `papers` is reassigned by handleReset (not just mutated in place), so it
+  // is declared with `let`. Every request handler reads the current binding.
+  let papers = cloneSeedPapers(seedIndexed);
+
+  // Reset corpus state back to the original seed (test-only). The e2e suite
+  // shares ONE fake-agent process across every spec (a single fixed-port
+  // webServer), and POST /ingest permanently mutates the in-memory `papers`
+  // array. Without a reset, a spec that ingests (chat-golden-path) leaves the
+  // corpus populated for the specs that require it empty (ingest-flow,
+  // empty-corpus-chat), which order-dependently fails them. Each state-
+  // dependent spec calls POST /reset in beforeEach to guarantee a clean,
+  // empty corpus regardless of which specs ran before it.
+  function handleReset(): { status: number; body: unknown } {
+    papers = cloneSeedPapers(seedIndexed);
+    return { status: 200, body: { reset: true } };
+  }
 
   // Track ingest calls the same shape the real agent would echo back, but
   // built from the actual request body so a caller can assert on it.
-  function handleIngest(requestBody: string): { status: number; body: unknown } {
+  function handleIngest(requestBody: string): {
+    status: number;
+    body: unknown;
+  } {
     let parsed: { arxiv_ids?: string[] } = {};
     try {
       parsed = requestBody ? JSON.parse(requestBody) : {};
@@ -177,7 +197,7 @@ function createStatefulHandler(seedIndexed: boolean) {
     return { status: 200, body: { papers } };
   }
 
-  return { handleIngest, handleAsk, handleCorpus };
+  return { handleIngest, handleAsk, handleCorpus, handleReset };
 }
 
 // Start the fake agent on an ephemeral port and resolve once it is listening.
@@ -206,6 +226,25 @@ export function startFakeAgent(
         return;
       }
 
+      // POST /reset (stateful mode only): reset corpus state back to its
+      // original seed so each e2e spec starts from a known-empty corpus. The
+      // e2e suite shares one fake-agent process across all specs, so without
+      // this a spec that ingests would leak populated state into later specs.
+      if (request.method === "POST" && request.url === "/reset") {
+        if (statefulHandler) {
+          const result = statefulHandler.handleReset();
+          response.statusCode = result.status;
+          response.setHeader("Content-Type", "application/json");
+          response.end(JSON.stringify(result.body));
+          return;
+        }
+        // In stateless mode there is nothing to reset — respond harmlessly so
+        // a mis-pointed caller gets a clear 404 rather than a hang.
+        response.statusCode = 404;
+        response.end(JSON.stringify({ detail: "Not Found" }));
+        return;
+      }
+
       // POST /ingest: canned summary in stateless mode; actually flips
       // requested papers to indexed in stateful mode.
       if (request.method === "POST" && request.url === "/ingest") {
@@ -220,6 +259,18 @@ export function startFakeAgent(
             response.statusCode = result.status;
             response.setHeader("Content-Type", "application/json");
             response.end(JSON.stringify(result.body));
+          });
+          // If the client disconnects mid-request, the request stream emits
+          // 'error'. Without a listener, that becomes an unhandled error that
+          // can crash the whole fake-agent process (taking down every other
+          // spec in the run). Respond 500 if we still can, then swallow it.
+          request.on("error", function onRequestError(streamError: Error) {
+            console.error("[fake-agent] request stream error:", streamError);
+            if (!response.headersSent) {
+              response.statusCode = 500;
+              response.setHeader("Content-Type", "application/json");
+              response.end(JSON.stringify({ detail: "Request stream error" }));
+            }
           });
           return;
         }

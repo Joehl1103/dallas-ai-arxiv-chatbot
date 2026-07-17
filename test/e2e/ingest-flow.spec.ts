@@ -17,6 +17,15 @@
 // empty -> ingest -> populated journey is genuine, not canned.
 
 import { test, expect } from "@playwright/test";
+import { resetCorpus } from "./helpers/reset-corpus";
+
+// The e2e suite shares ONE stateful fake-agent process, and other specs
+// (chat-golden-path) ingest into it. Reset to an empty corpus before each
+// test so the "before" half of this journey is genuinely empty regardless of
+// which specs ran first.
+test.beforeEach(async ({ request }) => {
+  await resetCorpus(request);
+});
 
 test("empty corpus becomes populated after clicking Ingest corpus", async ({
   page,

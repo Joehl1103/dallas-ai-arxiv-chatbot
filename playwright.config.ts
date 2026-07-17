@@ -36,6 +36,16 @@ export default defineConfig({
   // matrix"). Add more projects later if a real cross-browser bug shows up.
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
 
+  // Single worker, no parallelism. All specs share ONE stateful fake-agent
+  // process (a single fixed-port webServer, below), whose in-memory corpus
+  // POST /ingest mutates and POST /reset clears. Parallel workers would race
+  // one spec's reset against another's ingest against the SAME shared state,
+  // which flaked the suite order-dependently. Running serially — reset,
+  // then drive, one spec at a time — makes each spec's corpus state its own.
+  // The suite is tiny (4 specs, a few seconds), so serialization is cheap.
+  workers: 1,
+  fullyParallel: false,
+
   use: {
     // Every spec navigates with relative paths (e.g. page.goto("/")) against
     // the frontend's vite-preview server.

@@ -17,6 +17,15 @@
 // deliberately does NOT ingest anything — ingesting would defeat the point.
 
 import { test, expect } from "@playwright/test";
+import { resetCorpus } from "./helpers/reset-corpus";
+
+// The e2e suite shares ONE stateful fake-agent process, and other specs
+// (chat-golden-path, ingest-flow) ingest into it. This spec's whole point is
+// an EMPTY corpus, so reset before each test to guarantee that regardless of
+// which specs ran first.
+test.beforeEach(async ({ request }) => {
+  await resetCorpus(request);
+});
 
 // The exact hint text the backend sends back on an empty-corpus 409. This
 // string is also asserted in app-frontend/src/hooks/use-chat.test.ts and

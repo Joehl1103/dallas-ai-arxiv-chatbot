@@ -11,6 +11,14 @@
 // instead of us reaching around it.
 
 import { test, expect } from "@playwright/test";
+import { resetCorpus } from "./helpers/reset-corpus";
+
+// The e2e suite shares ONE stateful fake-agent process. This spec asserts the
+// empty state first ("No papers ingested yet.") before ingesting, so reset to
+// an empty corpus before each test so a prior spec's ingest can't leak in.
+test.beforeEach(async ({ request }) => {
+  await resetCorpus(request);
+});
 
 test("ask a question after ingesting and see an answer with a cited source", async ({
   page,

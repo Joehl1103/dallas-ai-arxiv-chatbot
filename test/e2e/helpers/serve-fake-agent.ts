@@ -32,9 +32,18 @@ async function main() {
   // SIGTERM when the run ends); we just need to keep the event loop alive
   // and stop cleanly if asked.
   function shutdown() {
-    fakeAgent.stop().then(function onStopped() {
-      process.exit(0);
-    });
+    fakeAgent
+      .stop()
+      .then(function onStopped() {
+        process.exit(0);
+      })
+      .catch(function onStopError(error) {
+        // If stop() rejects (e.g. server.close reports an error) we must still
+        // exit — otherwise the event loop stays alive and Playwright's
+        // webServer hangs waiting for this process to die on SIGTERM.
+        console.error("[fake-agent] error during shutdown:", error);
+        process.exit(1);
+      });
   }
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
