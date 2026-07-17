@@ -73,10 +73,19 @@ export function useCorpus() {
     return () => controller.abort();
   }, [load]);
 
+  // The chat gate's single source of truth (issue #97): true only once at
+  // least one paper is actually indexed in Qdrant. The seed list on its own
+  // (all indexed: false) does NOT count as a populated corpus. Every gated
+  // surface — the /chat route guard, the locked nav item, the Sources gate
+  // banner — reads this one boolean so "is the corpus populated" is never
+  // defined twice and can't drift out of sync.
+  const hasCorpus = papers.some((paper) => paper.indexed === true);
+
   return {
     papers: papers,
     isLoading: isLoading,
     error: error,
+    hasCorpus: hasCorpus,
     refetch: load,
   };
 }

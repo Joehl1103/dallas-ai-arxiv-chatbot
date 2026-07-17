@@ -129,6 +129,57 @@ describe("useCorpus", () => {
     expect(result.current.papers).toEqual(sampleCorpus.papers);
   });
 
+  describe("hasCorpus (empty-corpus gate signal, issue #97)", () => {
+    // hasCorpus is the single source of truth for the chat gate: it is true
+    // only once at least one paper is actually indexed in Qdrant. The seed
+    // list alone (indexed: false) must NOT count as a populated corpus.
+
+    it("is false before the fetch resolves (no papers known yet)", () => {
+      vi.spyOn(api, "fetchCorpus").mockReturnValue(
+        new Promise<CorpusResponse>(() => {}),
+      );
+
+      const { result } = renderHook(() => useCorpus());
+
+      expect(result.current.hasCorpus).toBe(false);
+    });
+
+    it("is false when every paper is unindexed (seed list only)", async () => {
+      const unindexedOnly: CorpusResponse = {
+        papers: [
+          {
+            arxiv_id: "2002.08909",
+            title: "REALM",
+            abstract: "",
+            authors: [],
+            published: "",
+            indexed: false,
+          },
+        ],
+      };
+      vi.spyOn(api, "fetchCorpus").mockResolvedValue(unindexedOnly);
+
+      const { result } = renderHook(() => useCorpus());
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.hasCorpus).toBe(false);
+    });
+
+    it("is true once at least one paper is indexed", async () => {
+      vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
+
+      const { result } = renderHook(() => useCorpus());
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      // sampleCorpus has one indexed paper and one unindexed one.
+      expect(result.current.hasCorpus).toBe(true);
+    });
+  });
+
   it("refetch() re-runs fetchCorpus and can recover from a prior error", async () => {
     vi.spyOn(api, "fetchCorpus")
       .mockRejectedValueOnce(new Error("boom"))
