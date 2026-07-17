@@ -42,8 +42,8 @@ export async function askApi(
 async function readErrorMessage(response: Response): Promise<string> {
   const fallback = `Backend responded with status ${response.status}`;
   try {
-    const body: { error?: string } = await response.json();
-    if (body.error) {
+    const body: { error?: string } | null = await response.json();
+    if (body && body.error) {
       return body.error;
     }
     return fallback;
@@ -68,7 +68,8 @@ export async function ingestApi(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(errorMessage);
   }
 
   const data: IngestResponse = await response.json();
@@ -89,7 +90,8 @@ export async function fetchCorpus(
   });
 
   if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(errorMessage);
   }
 
   const data: CorpusResponse = await response.json();

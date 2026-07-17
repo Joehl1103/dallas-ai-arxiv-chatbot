@@ -31,7 +31,7 @@ describe("IngestButton", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /ingest corpus/i }));
 
-    expect(api.ingestApi).toHaveBeenCalledWith({});
+    expect(api.ingestApi).toHaveBeenCalledWith({}, expect.any(AbortSignal));
   });
 
   it("shows an in-progress label and disables the button while ingesting", async () => {

@@ -36,12 +36,12 @@ class _FakeQdrantClient:
     def collection_exists(self, collection_name: str) -> bool:
         return self._collection_exists
 
-    def count(self, collection_name: str):
+    def count(self, collection_name: str) -> _FakeCountResult:
         # search_chunks reads `.count` off this return value to decide whether
         # the collection is empty. We report the number of fake points we hold.
         return _FakeCountResult(len(self._points))
 
-    def query_points(self, **kwargs):
+    def query_points(self, **kwargs) -> _FakeQueryResponse:
         # Record the call so tests can assert we never reach Qdrant when the
         # collection is missing.
         self.query_points_calls.append(kwargs)

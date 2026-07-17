@@ -21,6 +21,9 @@ Contract under test:
 """
 from __future__ import annotations
 
+import pytest
+from fastapi.testclient import TestClient
+
 from app import main
 from app.agents.qa import AskResult
 from agentic_rag.invoke import AgentSkippedRagError
@@ -114,8 +117,8 @@ class TestAskPreflightEmptyCorpusCheck:
     """
 
     def test_returns_409_without_calling_the_graph_when_corpus_is_empty(
-        self, client, monkeypatch
-    ):
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """When corpus_is_empty() reports True, /ask must short-circuit to
         409 and never call ask_via_graph — proving the check runs first."""
         graph_calls: list[dict] = []
@@ -135,7 +138,9 @@ class TestAskPreflightEmptyCorpusCheck:
         assert "ingest" in detail.lower()
         assert graph_calls == []
 
-    def test_calls_the_graph_normally_when_corpus_is_not_empty(self, client, monkeypatch):
+    def test_calls_the_graph_normally_when_corpus_is_not_empty(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Sanity check: the pre-flight check must not block the happy path."""
         expected = AskResult(answer="DPR uses a dual-encoder [1].", sources=[])
 

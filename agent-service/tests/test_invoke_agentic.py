@@ -73,7 +73,9 @@ class _FakeGraphRaisingOnInvoke:
         raise self.error
 
 
-def _install_fake_agent_module(monkeypatch: pytest.MonkeyPatch, graph: _FakeGraph) -> None:
+def _install_fake_agent_module(
+    monkeypatch: pytest.MonkeyPatch, graph: _FakeGraph | _FakeGraphRaisingOnInvoke
+) -> None:
     """Register a fake `agentic_rag.agent` module so the lazy
     `from agentic_rag.agent import graph` import inside `ask_via_graph`
     resolves to our fake graph instead of importing the real module

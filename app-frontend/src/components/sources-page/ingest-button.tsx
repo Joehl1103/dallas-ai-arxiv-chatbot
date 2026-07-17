@@ -7,7 +7,7 @@
 // pending/error state is kept local (useState) rather than lifted into the
 // page, so SourcesPage stays a simple layout component.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ingestApi } from "@/lib/api";
 
@@ -23,22 +23,39 @@ export default function IngestButton({
 }) {
   const [isIngesting, setIsIngesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Cancel any in-flight ingestion request if the button unmounts (e.g. the
+  // user navigates away) — ingestion can take minutes, so we shouldn't try
+  // to update state after the component is gone.
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   // Kick off ingestion of the default seed set. The empty request body tells
   // the backend to fall back to its default arxiv_ids list.
   async function handleClick() {
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setIsIngesting(true);
     setError(null);
     try {
-      await ingestApi({});
-      onIngested();
+      await ingestApi({}, controller.signal);
     } catch (caught) {
+      if (caught instanceof DOMException && caught.name === "AbortError") {
+        return;
+      }
       const message =
         caught instanceof Error ? caught.message : "Ingestion failed.";
       setError(message);
+      return;
     } finally {
       setIsIngesting(false);
     }
+    onIngested();
   }
 
   return (
