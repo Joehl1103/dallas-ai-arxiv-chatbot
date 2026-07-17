@@ -182,6 +182,21 @@ describe("SourcesPage", () => {
       expect(banner).toBeInTheDocument();
     });
 
+    it("does not show the gate banner while the corpus is still loading", () => {
+      // A never-resolving fetch keeps isLoading true forever. hasCorpus is
+      // false during loading too, so keying the banner off !hasCorpus alone
+      // would flash the locked state on a corpus that may turn out populated.
+      // The banner must wait until loading resolves to an actually-empty corpus.
+      vi.spyOn(api, "fetchCorpus").mockReturnValue(
+        new Promise<CorpusResponse>(() => {}),
+      );
+      render(<SourcesPage />, { wrapper: AllProviders });
+
+      expect(
+        screen.queryByRole("note", { name: /chat is locked/i }),
+      ).not.toBeInTheDocument();
+    });
+
     it("hides the gate banner once a paper is indexed", async () => {
       vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
       render(<SourcesPage />, { wrapper: AllProviders });

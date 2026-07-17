@@ -68,8 +68,11 @@ export default function SourcesPage() {
 
       <div className="flex flex-1 flex-col overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 p-5">
-          {/* Chat-lock gate banner: shown only while the corpus is empty. */}
-          {!hasCorpus && <GateBanner />}
+          {/* Chat-lock gate banner: shown only once loading has resolved to an
+              actually-empty corpus. hasCorpus is also false during the initial
+              load, so gating on !isLoading too avoids flashing the locked
+              banner on a corpus that turns out to be populated. */}
+          {!isLoading && !hasCorpus && <GateBanner />}
 
           <IngestButton
             onIngestStart={handleIngestStart}

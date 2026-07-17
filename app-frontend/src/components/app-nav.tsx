@@ -41,7 +41,10 @@ export default function AppNav() {
   // one paper is indexed. Read from the shared CorpusProvider so an ingest on
   // any surface updates the nav immediately. useToast lets a locked click
   // explain why.
-  const { hasCorpus } = useCorpusContext();
+  // isLoading gates the lock: hasCorpus is false while the corpus is still
+  // loading, so locking off !hasCorpus alone would flash the lock (and could
+  // fire a spurious toast) before we know whether the corpus is populated.
+  const { hasCorpus, isLoading } = useCorpusContext();
   const { show } = useToast();
 
   // Close the menu on any click outside the nav container (button + panel).
@@ -63,9 +66,13 @@ export default function AppNav() {
     };
   }, [menuOpen]);
 
-  // Whether this item is currently locked: a gated item (Chat) while the
-  // corpus has no indexed paper.
+  // Whether this item is currently locked: a gated item (Chat) once the corpus
+  // has loaded and has no indexed paper. While the corpus is still loading we
+  // treat the item as unlocked so a populated corpus never flashes as locked.
   function isLocked(item: MenuItem): boolean {
+    if (isLoading) {
+      return false;
+    }
     return item.gated === true && !hasCorpus;
   }
 

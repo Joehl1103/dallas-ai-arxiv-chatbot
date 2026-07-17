@@ -190,6 +190,22 @@ describe("AppNav", () => {
       expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
     });
 
+    it("does NOT lock the Chat item while the corpus is still loading", async () => {
+      // A never-resolving fetch keeps isLoading true. hasCorpus is false
+      // during loading, so locking off !hasCorpus alone would flash the lock
+      // (and could fire a spurious toast) on a corpus that may be populated.
+      // The Chat item must stay unlocked until loading resolves to empty.
+      vi.spyOn(api, "fetchCorpus").mockReturnValue(
+        new Promise<CorpusResponse>(() => {}),
+      );
+      render(<AppNav />, { wrapper: renderAppNav() });
+
+      await userEvent.click(screen.getByRole("button", { name: /menu/i }));
+
+      const chatItem = screen.getByRole("menuitem", { name: /chat/i });
+      expect(chatItem).not.toHaveAttribute("aria-disabled", "true");
+    });
+
     it("does NOT lock the Chat item when a paper is indexed", async () => {
       // Default mock is a populated corpus.
       render(<AppNav />, { wrapper: renderAppNav() });
