@@ -7,8 +7,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import userEvent from "@testing-library/user-event";
 import SourcesPage from "./index";
 import { ThemeProvider } from "@/theme";
+import { ToastProvider } from "@/toast";
+import { CorpusProvider } from "@/hooks/corpus-provider";
 import * as api from "@/lib/api";
 import type { CorpusResponse } from "@/lib/types";
 import type { ReactNode } from "react";
@@ -43,13 +46,34 @@ const indexedPapers = sampleCorpus.papers.filter((paper) => {
   return paper.indexed === true;
 });
 
+// SourcesPage now fires the "chat unlocked" toast via useToast (issue #97),
+// so the provider tree includes ToastProvider.
 function AllProviders({ children }: { children: ReactNode }) {
   return (
     <MemoryRouter>
-      <ThemeProvider>{children}</ThemeProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <CorpusProvider>{children}</CorpusProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </MemoryRouter>
   );
 }
+
+// A seed-only corpus: nothing indexed, so chat is locked and the gate banner
+// should show.
+const emptyCorpus: CorpusResponse = {
+  papers: [
+    {
+      arxiv_id: "2002.08909",
+      title: "REALM",
+      abstract: "",
+      authors: [],
+      published: "",
+      indexed: false,
+    },
+  ],
+};
 
 afterEach(() => {
   cleanup();
@@ -63,9 +87,7 @@ describe("SourcesPage", () => {
 
     for (const paper of indexedPapers) {
       expect(await screen.findByText(paper.title)).toBeInTheDocument();
-      expect(
-        screen.getByText(`arXiv:${paper.arxiv_id}`),
-      ).toBeInTheDocument();
+      expect(screen.getByText(`arXiv:${paper.arxiv_id}`)).toBeInTheDocument();
     }
   });
 
@@ -126,7 +148,9 @@ describe("SourcesPage", () => {
     render(<SourcesPage />, { wrapper: AllProviders });
 
     // sampleCorpus[0] is indexed: true, sampleCorpus[1] is indexed: false.
-    expect(await screen.findByText(sampleCorpus.papers[0].title)).toBeInTheDocument();
+    expect(
+      await screen.findByText(sampleCorpus.papers[0].title),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText(sampleCorpus.papers[1].title),
     ).not.toBeInTheDocument();
@@ -143,6 +167,72 @@ describe("SourcesPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("No papers ingested yet.")).toBeInTheDocument();
+    });
+  });
+
+  describe("chat-lock gate (issue #97)", () => {
+    it("shows the gate banner while the corpus has no indexed paper", async () => {
+      vi.spyOn(api, "fetchCorpus").mockResolvedValue(emptyCorpus);
+      render(<SourcesPage />, { wrapper: AllProviders });
+
+      // The banner is identified by its role + lock messaging.
+      const banner = await screen.findByRole("note", {
+        name: /chat is locked/i,
+      });
+      expect(banner).toBeInTheDocument();
+    });
+
+    it("hides the gate banner once a paper is indexed", async () => {
+      vi.spyOn(api, "fetchCorpus").mockResolvedValue(sampleCorpus);
+      render(<SourcesPage />, { wrapper: AllProviders });
+
+      // Wait for content to load, then confirm no gate banner is present.
+      await screen.findByText(sampleCorpus.papers[0].title);
+      expect(
+        screen.queryByRole("note", { name: /chat is locked/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("fires the unlock toast once when ingest flips the corpus empty→non-empty", async () => {
+      // Model the real world with a state-driven mock: the corpus is empty
+      // until an ingest actually runs, then populated. This is robust to how
+      // many times useCorpus calls fetchCorpus (its mount effect can fire more
+      // than once), unlike ordering-based mockResolvedValueOnce.
+      let hasIngested = false;
+      vi.spyOn(api, "fetchCorpus").mockImplementation(async () => {
+        if (hasIngested) {
+          return sampleCorpus;
+        }
+        return emptyCorpus;
+      });
+      // ingestApi is what IngestButton calls; flip the corpus to populated and
+      // resolve with a valid IngestResponse (its payload is unused here).
+      vi.spyOn(api, "ingestApi").mockImplementation(async () => {
+        hasIngested = true;
+        return {
+          requested: ["2002.08909"],
+          indexed: ["2002.08909"],
+          skipped_already_indexed: [],
+          papers_loaded: 1,
+          total_sections: 1,
+          total_chunks: 1,
+          vector_size: 768,
+        };
+      });
+
+      const user = userEvent.setup();
+      render(<SourcesPage />, { wrapper: AllProviders });
+
+      // Wait for the empty-state gate banner to confirm the empty first load.
+      await screen.findByRole("note", { name: /chat is locked/i });
+
+      // Trigger ingestion; IngestButton calls onIngested (refetch) on success.
+      await user.click(screen.getByRole("button", { name: /ingest corpus/i }));
+
+      // The unlock toast appears once the refetch flips hasCorpus to true.
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent(/chat unlocked/i);
+      });
     });
   });
 });
