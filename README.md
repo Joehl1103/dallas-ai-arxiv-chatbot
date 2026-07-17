@@ -1,7 +1,7 @@
 # Dallas AI ArXiv Chatbot
 
 A RAG chatbot over a seeded ArXiv corpus. The repo is split into three
-independent packages plus a repo-level integration suite:
+independent packages plus repo-level integration and E2E test suites:
 
 | Path                | What it is                                              |
 | ------------------- | ------------------------------------------------------- |
@@ -9,6 +9,7 @@ independent packages plus a repo-level integration suite:
 | `app-backend/`      | Express orchestrator exposing `POST /api/chat` and `POST /api/ingest` (see its README) |
 | `agent-service/`    | FastAPI RAG engine: ingestion, Qdrant retrieval, LLM answers (see its README) |
 | `test/integration/` | Cross-service tests that run the real backend over HTTP |
+| `test/e2e/`         | Playwright tests that drive a real browser against the real frontend + backend (agent faked) |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for required Node version, dependency
 install conventions, and PR expectations. See [ROADMAP.md](ROADMAP.md) for the
@@ -116,17 +117,18 @@ migrations once (see above), then export `DATABASE_URL` before `npm run dev`.
 
 ## Tests
 
-The project follows a three-layer test pyramid:
+The project follows a four-layer test pyramid:
 
 | Layer           | Where                                    | Boundary                                             | How to run                           |
 | --------------- | ---------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
 | **Unit**        | `app-frontend/src/**`, `app-backend/src/**` | one function, I/O mocked                             | `cd app-frontend && npm test` / `cd app-backend && npm test` |
 | **Agent (Python)** | `agent-service/tests/`                | `/ask` + `/papers` via FastAPI's `TestClient`, retriever/LLM faked | `cd agent-service && make test` |
 | **Integration** | `test/integration/`                      | whole workflow via the real backend, HTTP over a socket | `npm run test:integration` (repo root) |
+| **E2E**         | `test/e2e/`                               | real Chromium browser against the real frontend build + real backend, only the agent service faked | `npm run test:e2e` (repo root) |
 
-All four CI jobs run automatically on every push and pull request via
+All five CI jobs run automatically on every push and pull request via
 `.github/workflows/ci.yml` (frontend and backend each get their own job, so the
-three test layers above map to four jobs). Every suite is hermetic — no Ollama,
+four test layers above map to five jobs). Every suite is hermetic — no Ollama,
 Qdrant, or network — so CI stays fast and deterministic.
 
 ### Code review
@@ -169,6 +171,23 @@ no Ollama or Qdrant needed.
 # From the repo root:
 npm install
 npm run test:integration
+```
+
+The E2E suite (`playwright.config.ts`, repo root) boots the real frontend
+(built with `vite build`, served via `vite preview`) and the real backend as
+subprocesses, pointed at a stateful fake agent — the same fake used by the
+integration suite, but tracking real "ingested / not ingested" state so
+specs can drive a genuine empty → ingest → populated journey. Chromium only
+for now. It needs each package's dependencies installed and Playwright's
+browser binary:
+
+```bash
+# From the repo root:
+npm install
+npx playwright install chromium
+cd app-backend && npm install && cd ..
+cd app-frontend && npm install && cd ..
+npm run test:e2e
 ```
 
 ## AI Agent
