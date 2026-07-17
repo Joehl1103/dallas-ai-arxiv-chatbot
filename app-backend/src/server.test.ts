@@ -228,6 +228,81 @@ describe("backend routes", () => {
       expect(response.body.hint).toBeUndefined();
     });
 
+    describe("skipped-RAG 502 (agent graph never called the corpus tool)", () => {
+      test("maps to 502 with the friendly message, hiding the raw developer text", async () => {
+        const { app } = buildApp({
+          async ask() {
+            // `detail` (3rd ctor arg) is what agent-client.ts populates from
+            // the agent's raw JSON `detail` field — this is what
+            // isSkippedRagError matches on, independent of the composed
+            // `message` string's exact formatting.
+            throw new AgentServiceError(
+              "agent service responded 502 on /ask: Agent did not answer via the corpus RAG tool: Deep Agent graph did not produce a valid answer_corpus_question result for query: 'hi'",
+              502,
+              "Agent did not answer via the corpus RAG tool: Deep Agent graph did not produce a valid answer_corpus_question result for query: 'hi'",
+            );
+          },
+        });
+        const response = await request(app)
+          .post("/api/chat")
+          .send({ query: "hi" });
+
+        expect(response.status).toBe(502);
+        expect(response.body).toEqual({
+          error:
+            "I couldn't ground an answer in the corpus for that question. Try rephrasing it to be more specific about the papers.",
+        });
+        // No ingest hint — this isn't the empty-corpus case.
+        expect(response.body.hint).toBeUndefined();
+        // The raw developer-facing text must not leak into the response body.
+        const bodyText = JSON.stringify(response.body);
+        expect(bodyText).not.toMatch(/AgentSkippedRagError/);
+        expect(bodyText).not.toMatch(/answer_corpus_question/);
+        expect(bodyText).not.toMatch(/agent service responded/);
+      });
+    });
+
+    test("a generic 502 (unrelated detail) keeps the existing raw message + ingest hint", async () => {
+      const { app } = buildApp({
+        async ask() {
+          throw new AgentServiceError(
+            "agent service responded 502 on /ask: upstream timeout",
+            502,
+            "upstream timeout",
+          );
+        },
+      });
+      const response = await request(app)
+        .post("/api/chat")
+        .send({ query: "hi" });
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toBe(
+        "agent service responded 502 on /ask: upstream timeout",
+      );
+      expect(response.body.hint).toMatch(/POST \/api\/ingest/);
+    });
+
+    test("a generic 502 with no detail at all keeps the existing raw message + ingest hint", async () => {
+      const { app } = buildApp({
+        async ask() {
+          throw new AgentServiceError(
+            "agent service responded 502 on /ask: Bad Gateway",
+            502,
+          );
+        },
+      });
+      const response = await request(app)
+        .post("/api/chat")
+        .send({ query: "hi" });
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toBe(
+        "agent service responded 502 on /ask: Bad Gateway",
+      );
+      expect(response.body.hint).toMatch(/POST \/api\/ingest/);
+    });
+
     test("omits the hint on an agent 4xx — not an ingestion problem", async () => {
       const { app } = buildApp({
         async ask() {

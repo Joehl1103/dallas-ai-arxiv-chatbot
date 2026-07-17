@@ -94,6 +94,33 @@ describe("useChat", () => {
     });
   });
 
+  it("surfaces the backend's friendly skipped-RAG message verbatim, with no developer internals", async () => {
+    // askApi (lib/api.ts) throws an Error whose message is body.error read
+    // straight off the backend's JSON response — this mirrors the 502 the
+    // backend now sends when the agent's Deep Agent graph finishes without
+    // calling the corpus RAG tool (see app-backend/src/server.ts,
+    // SKIPPED_RAG_MESSAGE).
+    const friendlyMessage =
+      "I couldn't ground an answer in the corpus for that question. Try rephrasing it to be more specific about the papers.";
+    vi.mocked(api.askApi).mockRejectedValue(new Error(friendlyMessage));
+    const { result } = renderHook(() => useChat());
+
+    await act(async () => {
+      await result.current.sendMessage("hi");
+    });
+
+    await waitFor(() => {
+      expect(result.current.messages[1].status).toBe("error");
+      expect(result.current.messages[1].errorMessage).toBe(friendlyMessage);
+    });
+    // No raw developer-facing text (agent internals, HTTP status wording)
+    // should leak into what the chat UI would render.
+    const errorMessage = result.current.messages[1].errorMessage ?? "";
+    expect(errorMessage).not.toMatch(/AgentSkippedRagError/);
+    expect(errorMessage).not.toMatch(/answer_corpus_question/);
+    expect(errorMessage).not.toMatch(/agent service responded/);
+  });
+
   it("retryLast re-sends the last user query and replaces the failed reply", async () => {
     vi.mocked(api.askApi).mockRejectedValueOnce(new Error("Failed to fetch"));
     const { result } = renderHook(() => useChat());

@@ -56,14 +56,20 @@ export interface AgentCorpusResult {
 
 // Thrown for any failed agent call. `status` is the agent's HTTP status for
 // non-2xx responses, and undefined for network errors / timeouts — callers
-// use that distinction to pick an error message.
+// use that distinction to pick an error message. `detail` is the agent's raw
+// JSON `detail` string (undefined when the error body wasn't parseable JSON),
+// kept separate from the composed `message` so callers can pattern-match on
+// the agent's exact wording (e.g. the "skipped RAG" 502) without depending on
+// the format of the composed message.
 export class AgentServiceError extends Error {
   readonly status?: number
+  readonly detail?: string
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, detail?: string) {
     super(message)
     this.name = "AgentServiceError"
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -125,14 +131,20 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
     }
 
     if (!response.ok) {
-      // FastAPI errors carry a JSON `detail` field; fall back to statusText.
+      // FastAPI errors carry a JSON `detail` field; fall back to statusText
+      // for the composed `message`. `rawDetail` stays undefined unless the
+      // body was parseable JSON with a `detail` field — callers that need to
+      // pattern-match on the agent's exact wording (e.g. isSkippedRagError in
+      // server.ts) use `rawDetail`, not the statusText-augmented `detail`.
       let detail = response.statusText
+      let rawDetail: string | undefined
       try {
         const errorBody = (await response.json()) as { detail?: unknown }
         if (errorBody.detail) {
           detail = typeof errorBody.detail === "string"
             ? errorBody.detail
             : JSON.stringify(errorBody.detail)
+          rawDetail = detail
         }
       } catch {
         // Non-JSON error body — statusText is the best we have.
@@ -140,6 +152,7 @@ export function createAgentClient(options: AgentClientOptions): AgentClient {
       throw new AgentServiceError(
         `agent service responded ${response.status} on ${path}: ${detail}`,
         response.status,
+        rawDetail,
       )
     }
 
