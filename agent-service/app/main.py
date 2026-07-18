@@ -1,5 +1,7 @@
+import logging
 import time
-from typing import Any
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Request
@@ -20,12 +22,34 @@ from app.agents.gate import Intent, classify_intent
 from app.vectorstore import (
     EmptyCorpusError,
     corpus_is_empty,
+    get_qdrant_client,
     list_indexed_arxiv_ids,
     list_indexed_papers,
 )
 from app.arxiv_metadata import fetch_metadata
 
-app = FastAPI(title="ArXivRAG Backend")
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """
+    Create the (lru_cache'd) Qdrant client once, before any request thread
+    exists.
+
+    Fixes issue #105: without this, two concurrent GET /corpus requests on
+    fresh boot can both race the cache miss in get_qdrant_client() and both
+    try to construct QdrantClient(path=...). Embedded Qdrant only allows one
+    instance to hold the storage folder's file lock, so the loser raises a
+    500. Calling get_qdrant_client() here forces creation before the
+    threadpool starts serving requests, so later calls just hit the cache.
+    """
+    get_qdrant_client()
+    logger.info("qdrant client initialized")
+    yield
+
+
+app = FastAPI(title="ArXivRAG Backend", lifespan=lifespan)
 
 
 @app.middleware("http")
