@@ -265,14 +265,7 @@ export function startFakeAgent(
           // can crash the whole fake-agent process (taking down every other
           // spec in the run). Respond 500 if we still can, then swallow it.
           request.on("error", function onRequestError(streamError: Error) {
-          request.on("end", function onEnd() {
-            const body = Buffer.concat(chunks).toString();
-            const result = statefulHandler.handleIngest(body);
-            response.statusCode = result.status;
-            response.setHeader("Content-Type", "application/json");
-            response.end(JSON.stringify(result.body));
-          });
-          request.on("error", function onStreamError() {
+            console.error("[fake-agent] request stream error:", streamError);
             if (!response.headersSent) {
               response.statusCode = 500;
               response.end();
