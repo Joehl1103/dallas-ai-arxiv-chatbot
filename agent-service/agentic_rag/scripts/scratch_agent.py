@@ -92,6 +92,12 @@ def run_stream(query: str) -> None:
 
         final_state = state
 
+    # If the stream yielded nothing (e.g. the graph aborted immediately),
+    # final_state is still None — bail out instead of crashing on it.
+    if final_state is None:
+        print("\nAgent: (graph produced no output)")
+        return
+
     # After the loop, final_state holds the last state the graph reached.
     print("\nAgent:", final_state["messages"][-1].content)
 

@@ -1,6 +1,9 @@
 fastapi>=0.111.0
 uvicorn[standard]>=0.30.0
 pydantic-settings>=2.3.0
+# Direct import in agentic_rag/scripts/scratch_agent.py (load_dotenv) — declare
+# it explicitly rather than relying on it arriving as a transitive dependency.
+python-dotenv>=1.0.0
 ollama>=0.3.0
 requests>=2.32.0
 beautifulsoup4>=4.12.0
