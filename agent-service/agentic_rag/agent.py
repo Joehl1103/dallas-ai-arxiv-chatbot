@@ -7,6 +7,7 @@ Run: .venv\\Scripts\\python.exe agentic_rag\\scripts\\scratch_agent.py
 from pathlib import Path
 
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
+from langgraph.graph.state import CompiledStateGraph
 
 from agentic_rag.models import model
 from agentic_rag.tools.corpus_qa import answer_corpus_question
@@ -51,16 +52,22 @@ SYSTEM_PROMPT = """You are the ArXiv RAG research assistant for a fixed corpus o
 CRITICAL: You have NO reliable knowledge of these papers except via tools.
 For ANY question about DPR, RAG, REALM, FiD, Self-RAG, or paper content,
 you MUST call answer_corpus_question before answering. Never guess from
-pretraining. If the user greets you, reply briefly without tools.
+pretraining. If the user greets you, reply briefly and invite a research
+question without calling a tool.
 
 When answering from the corpus:
 1. Call answer_corpus_question with the user's question verbatim (or a clear restatement).
-2. Return the answer; mention how many sources were retrieved if useful.
-3. Do not answer from general knowledge when the tool is available.
+2. Answer only using evidence retrieved from the indexed paper corpus.
+3. Present the tool's answer faithfully; do not add facts the tool did not
+   provide, and do not invent citations or paper titles.
+4. Return the answer; mention how many sources were retrieved if useful.
+5. If the tool says evidence is insufficient, tell the user to rephrase or
+   narrow the question to a paper.
+6. Keep replies concise unless the user asks for detail.
 """
 
 
-def build_graph():
+def build_graph() -> CompiledStateGraph:
     """Single assembly point — add subagents/tools here as the system grows."""
     # No `skills=`: the skills middleware's prompt tells the model to load
     # skill bodies via read_file, which is excluded above. The lone qa skill's

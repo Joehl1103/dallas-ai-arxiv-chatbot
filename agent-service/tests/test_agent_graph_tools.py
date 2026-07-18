@@ -14,6 +14,7 @@ invoke-based test patches `ChatOllama._generate` so no network is touched.
 """
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -65,7 +66,13 @@ def test_model_request_contains_only_the_corpus_rag_tool() -> None:
     [answer_corpus_question] — no filesystem/todo/subagent built-ins."""
     captured: list[list | None] = []
 
-    def fake_generate(self, messages, stop=None, run_manager=None, **kwargs):
+    def fake_generate(
+        self: ChatOllama,
+        messages: list,
+        stop: list[str] | None = None,
+        run_manager: Any = None,
+        **kwargs: Any,
+    ) -> ChatResult:
         captured.append(kwargs.get("tools"))
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content="done"))])
 
