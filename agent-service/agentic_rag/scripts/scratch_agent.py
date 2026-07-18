@@ -25,10 +25,19 @@ import argparse
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # agent-service/ on path for `app.*` imports
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 if str(SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVICE_ROOT))
+
+# Load agent-service/.env into the real process environment BEFORE importing the
+# graph. pydantic-settings only populates its own Settings object, not os.environ,
+# but LangSmith reads os.environ directly — so without this, LANGSMITH_* vars are
+# invisible and tracing silently never activates. Importing the graph is what
+# initializes the LangChain/LangSmith machinery, so the load must happen first.
+load_dotenv(SERVICE_ROOT / ".env")
 
 from agentic_rag.agent import graph  # noqa: E402
 
