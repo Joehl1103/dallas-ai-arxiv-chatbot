@@ -87,4 +87,4 @@ Shows request latency, cache hit rate, CPU/RAM/GPU, and corpus analytics
 standalone server anymore. `deepagents`, `langchain`, `langchain-ollama`,
 and `langchain-core` are installed as part of `requirements.txt` (step 1
 above); no extra install step is needed. See `agentic_rag/README.md` for
-how the graph, tools, and skills are assembled.
+how the graph and tools are assembled.
