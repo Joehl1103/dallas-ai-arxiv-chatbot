@@ -114,4 +114,88 @@ describe("AnswerText", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  // --- LaTeX math (issue #110) -------------------------------------------
+
+  // NB: math delimiters must be passed via a JS string ({"...\\(..."}) rather
+  // than a plain JSX attribute — a double-quoted JSX attribute does not process
+  // backslash escapes, so "\\(" there would reach the component as two literal
+  // backslashes, not the single-backslash delimiter the real wire carries.
+  it("typesets inline \\( ... \\) math instead of showing raw source", () => {
+    const { container } = render(
+      <AnswerText
+        content={"The loss \\(L(q, p)\\) is defined."}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    // KaTeX emits a .katex wrapper for the typeset expression...
+    expect(container.querySelector(".katex")).toBeInTheDocument();
+    // ...and the raw delimiters do not survive in the rendered text.
+    expect(container.textContent).not.toContain("\\(");
+    expect(container.textContent).not.toContain("\\)");
+    // The surrounding prose still reads normally.
+    expect(screen.getByText(/is defined\./)).toBeInTheDocument();
+  });
+
+  it("renders display \\[ ... \\] math as a centered display block", () => {
+    const { container } = render(
+      <AnswerText
+        content={"Shown here: \\[ E = mc^2 \\]"}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    // Display mode produces the .katex-display wrapper.
+    expect(container.querySelector(".katex-display")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("\\[");
+  });
+
+  it("keeps [n] citation chips working alongside math", () => {
+    const { container } = render(
+      <AnswerText
+        content={"The loss \\(L\\) is minimized. [1]"}
+        sources={sources}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector(".katex")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /source 1/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not turn a [n] inside a formula into a chip", () => {
+    render(
+      <AnswerText
+        content={"A vector \\( v[1] + v[2] \\) sums entries."}
+        sources={sources}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    // The bracket lives inside the math, so no citation chip is produced for it.
+    expect(
+      screen.queryByRole("button", { name: /source 1/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("degrades gracefully on malformed LaTeX without crashing the bubble", () => {
+    const { container } = render(
+      <AnswerText
+        content={"Broken \\(\\frac{a}{\\) but the rest renders."}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    // throwOnError: false keeps KaTeX from throwing: the bad expression renders
+    // in KaTeX's error style showing its raw source, and the surrounding prose
+    // (and the answer as a whole) still renders.
+    const errored = container.querySelector(".katex-error");
+    expect(errored).toBeInTheDocument();
+    expect(errored).toHaveTextContent("\\frac{a}{");
+    expect(screen.getByText(/but the rest renders\./)).toBeInTheDocument();
+  });
 });
