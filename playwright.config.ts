@@ -59,6 +59,16 @@ export default defineConfig({
   // separately on each webServer entry below.
   timeout: 30_000,
 
+  // Retry twice on CI, never locally. These specs drive a real browser
+  // against a freshly-built `vite preview` on a shared GitHub runner, so an
+  // occasional cold first paint can push the composer's first render past
+  // the per-test timeout even though the assertion is sound. A spec that
+  // fails then passes on retry is reported as "flaky" (visible in the run
+  // summary) but keeps the job green, without weakening what any test
+  // checks. Locally the environment is fast and deterministic, so retries
+  // stay off to surface real failures immediately.
+  retries: process.env.CI ? 2 : 0,
+
   webServer: [
     {
       // 1. Fake agent first — the backend's AGENT_SERVICE_URL points here,
