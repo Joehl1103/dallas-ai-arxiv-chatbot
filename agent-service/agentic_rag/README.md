@@ -79,13 +79,17 @@ suite skips agentic and prints hypothesis match rates by question type.
 | `invoke.py` | Graph -> `AskResult` adapter used by `POST /ask`; owns Gate 1 and the fail-loud `AgentSkippedRagError` contract |
 | `agent.py` | `create_deep_agent()` assembly |
 | `tools/` | `@tool` wrappers over existing `app/` code |
-| `AGENTS.md` / `skills/` | Behavior in Markdown |
+| `AGENTS.md` | Behavior in Markdown (loaded via `memory=`; the former `skills/` dir was folded into the system prompt when the built-in `read_file` tool was excluded — issue #108) |
 
 ## Hermetic tests
 
-The pytest suite (`agent-service/tests/`) never imports `agentic_rag.agent`
-directly, since that pulls in `deepagents`/`langchain-ollama` and would
-require a real model to run deterministically. Instead, tests patch
+The pytest suite (`agent-service/tests/`) mostly avoids importing
+`agentic_rag.agent` directly, since that pulls in
+`deepagents`/`langchain-ollama` and would require a real model to run
+deterministically. (`tests/test_agent_graph_tools.py` is the exception: it
+imports the real module to assert the built-in tool exclusion from issue
+#108, patching `ChatOllama._generate` so no Ollama is needed.) Otherwise,
+tests patch
 `sys.modules["agentic_rag.agent"]` with a fake module exposing a fake
 `graph` before calling `ask_via_graph` — see
 `tests/test_invoke_agentic.py`. Route-level tests patch

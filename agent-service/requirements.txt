@@ -15,8 +15,9 @@ psutil>=5.9.0
 lxml>=5.0.0
 
 # Deep Agent stack — POST /ask is agentic (agentic_rag/), so these are
-# production dependencies, not experiment-only extras.
-deepagents>=0.5.9
+# production dependencies, not experiment-only extras. 0.6.12 floor: agent.py
+# relies on HarnessProfile/register_harness_profile to exclude built-in tools.
+deepagents>=0.6.12
 langchain-ollama>=0.3
 langchain>=0.3
 langchain-core>=0.3
