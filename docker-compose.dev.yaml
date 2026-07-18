@@ -36,6 +36,12 @@ services:
     environment:
       # The agent talks to Ollama running on the host machine.
       OLLAMA_BASE_URL: http://host.docker.internal:11434
+    # Load agent-service/.env into the container so LANGSMITH_* vars reach the
+    # running server — this is what makes real /ask turns show up in LangSmith.
+    # The file is gitignored, so the key never lands in this committed compose
+    # file. `environment:` above still wins for any key it also sets.
+    env_file:
+      - ./agent-service/.env
     volumes:
       # Bind-mount source for hot-reload, but keep the embedded Qdrant DB in a
       # named volume so ingested papers survive container restarts.
