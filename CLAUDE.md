@@ -10,6 +10,7 @@ A RAG chatbot over a seeded ArXiv corpus, split into three independent packages 
 - `app-backend/` — Express 5 + TypeScript orchestrator on port 3001
 - `agent-service/` — **Python** FastAPI RAG engine on port 8000 (ingestion, embedded Qdrant, Ollama LLM/embeddings). `POST /ask` is agentic: a Deep Agent graph (`agentic_rag/`) decides when to call the corpus RAG tool, rather than the pipeline being called directly.
 - `test/integration/` — cross-service tests that run the real backend over HTTP
+- `test/e2e/` — Playwright tests that drive a real browser against the real frontend + backend (agent faked)
 
 ## Commands
 
@@ -33,6 +34,7 @@ make test                # hermetic pytest suite (no Ollama/Qdrant/network)
 
 # Repo root
 npm run test:integration # cross-service suite (no Ollama/Qdrant needed)
+npm run test:e2e         # Playwright E2E: real browser + real FE/BE, fake agent (Chromium only)
 
 # Run a single test file / test name (any package)
 npx vitest run src/hooks/use-chat.test.ts
@@ -86,6 +88,7 @@ Routes: `/` is the home landing page (`HomePage`, hero + CTAs + tech-stack summa
 
 - **Unit/package tests**: colocated `*.test.ts(x)` next to source; frontend uses Testing Library + jsdom, backend uses supertest against `createApp` with fakes.
 - **Integration** (`test/integration/`): spawns the real backend as a subprocess (`helpers/backend.ts`) pointed at an in-process fake agent (`helpers/fake-agent.ts`), asserts the HTTP contract. No live credentials or network.
+- **E2E** (`test/e2e/`, repo root `playwright.config.ts`, Chromium only): drives a real browser against the real frontend (`vite build` + `vite preview`) and real backend subprocess, with only the agent service faked. The fake agent is the same `test/integration/helpers/fake-agent.ts`, opted into a **stateful** mode (`startFakeAgent({ stateful: true, seedIndexed: false, port })`) that tracks real ingested/not-ingested state so specs can drive a genuine empty → ingest → populated journey — the default (no options) stays the old canned/stateless behavior the integration suite relies on. Playwright's `webServer` array boots the fake agent (`test/e2e/helpers/serve-fake-agent.ts`, fixed port 8100), then the backend (fixed port 3101, `AGENT_SERVICE_URL` → the fake), then builds and previews the frontend with `VITE_API_URL` baked in at build time (fixed port 4173) — `import.meta.env.VITE_API_URL` is resolved at `vite build` time, so the URL must be set before the build step, not just before `vite preview`. Run via `npm run test:e2e` from the repo root.
 - The agent service has a hermetic pytest suite under `agent-service/tests/` (`make test` or `pytest` from `agent-service/`) — no Ollama/Qdrant/network, FastAPI's `TestClient` with monkeypatched boundaries. `agent-service/scripts/test_*.py` are separate manual smoke scripts, not part of that suite.
 
 ## CI / code review
