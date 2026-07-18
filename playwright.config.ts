@@ -52,11 +52,12 @@ export default defineConfig({
     baseURL: FRONTEND_URL,
   },
 
-  // Server startup (fake agent boot, backend boot, a full frontend
-  // production build) is slow compared to a unit test — mirror the 20s
-  // headroom test/integration/vitest.config.ts gives its own subprocess
-  // suite, then pad further for Playwright's own webServer readiness poll.
-  timeout: 20_000,
+  // Per-test timeout: E2e tests drive a real browser (navigation, API
+  // round-trips, DOM interactions) and need more headroom than the
+  // integration suite's HTTP-only 20s. 30s is a reasonable default; bump
+  // if individual specs prove slower. Server startup timeouts are set
+  // separately on each webServer entry below.
+  timeout: 30_000,
 
   webServer: [
     {
