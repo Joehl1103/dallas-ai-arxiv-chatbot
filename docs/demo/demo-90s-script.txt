@@ -1,0 +1,27 @@
+ArXivRAG 3-slide deck — ~90 second script
+==========================================
+Open: docs/demo/demo-ab-unified.html → F11
+Record: Win+Alt+R
+
+
+[0:00–0:30]  Slide 1 · Current · Naive RAG
+------------------------------------------
+"Today's chat path: Deep Agent decides to call a corpus tool, and that tool
+runs Naive RAG — section chunks in Qdrant, embed, retrieve, generate with
+citations. Agentic at the door; Method A under the hood."
+
+
+[0:30–1:00]  Slide 2 · Future · Sentence retrieval
+--------------------------------------------------
+"Next: sentence-retrieval window. Index sentences, return the hit plus
+neighbors. Helps when a fixed character cut splits a local fact. Dual ingest
+already builds that collection — future is exposing it as a tool the agent
+can choose, not a second chat app."
+
+
+[1:00–1:30]  Slide 3 · Evals · LLM-as-a-judge
+---------------------------------------------
+"We measure A versus B offline with compare_ask_paths and an LLM judge —
+groundedness, context relevance, answer relevance. Broad questions favor A;
+boundary questions can favor B. Chat still ships Naive RAG until we promote
+sentence-window."

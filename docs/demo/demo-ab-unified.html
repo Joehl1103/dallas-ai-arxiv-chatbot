@@ -1,666 +1,259 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
-<title>ArXiv — Core Architecture · Stats · Examples · Learnings · Future roadmap</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>ArXivRAG — Current · Future · Evals</title>
 <style>
-:root{--bg:#0b0f14;--slide:#151c25;--ink:#e8eef4;--muted:#8b9aab;--line:#2a3340;--a:#4c8dff;--b:#3ecf8e;--judge:#d4a017;--cache:#9b7cf0}
-*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:24px}
-.doc-title{max-width:1280px;margin:0 auto 4px;font-size:22px;font-weight:650}
-.doc-title .seg{font-weight:650}
-.doc-title .seg-arch{color:#4c8dff}
-.doc-title .seg-stats{color:#3ecf8e}
-.doc-title .seg-ex{color:#d4a017}
-.doc-title .seg-learn{color:#9b7cf0}
-.doc-title .seg-road{color:#ff6b8a}
-.doc-title .dot{color:#5b6b7c;font-weight:500;margin:0 0.15em}
+:root{
+  --bg:#0b0f14; --slide:#151c25; --ink:#e8eef4; --muted:#8b9aab;
+  --line:#2a3340; --a:#4c8dff; --b:#3ecf8e; --judge:#d4a017;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:24px}
+.doc-title{max-width:1280px;margin:0 auto 6px;font-size:22px;font-weight:650}
+.doc-title .now{color:var(--a)}
+.doc-title .future{color:var(--b)}
+.doc-title .evals{color:var(--judge)}
+.doc-title .dot{color:#5b6b7c;font-weight:500;margin:0 .15em}
 .doc-note{max-width:1280px;margin:0 auto 20px;color:var(--muted);font-size:14px;line-height:1.5}
 .toc{max-width:1280px;margin:0 auto 28px;display:flex;flex-wrap:wrap;gap:8px}
-.toc a{font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:6px 10px;border-radius:4px}
+.toc a{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:8px 14px;border-radius:4px}
 .toc a:hover{color:var(--ink);border-color:#4a5868}
 .slide{width:1280px;margin:0 auto 36px;background:var(--slide);border:1px solid var(--line);border-radius:10px;padding:28px 36px 32px;min-height:700px}
 .topbar{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5b6b7c;margin-bottom:10px}
-h2{margin:0 0 10px;font-size:24px;font-weight:650;line-height:1.2}
-h3{margin:12px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
-.sub{color:var(--muted);font-size:13px;line-height:1.45;margin:0 0 10px}
-.question{font-size:18px;font-weight:600;line-height:1.35;margin:0 0 6px}
-.note{font-size:12px;color:#e6a23c;margin:0 0 10px}
-.callout{margin-top:14px;padding:14px 16px;background:#1c2530;border-left:3px solid var(--judge);font-size:14px;line-height:1.45;color:var(--muted);border-radius:0 6px 6px 0}
+h2{margin:0 0 8px;font-size:26px;font-weight:650;line-height:1.2}
+.sub{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 18px;max-width:980px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:4px;margin:0 0 12px}
+.badge.now{background:rgba(76,141,255,.18);color:var(--a)}
+.badge.future{background:rgba(62,207,142,.18);color:var(--b)}
+.badge.evals{background:rgba(212,160,23,.18);color:var(--judge)}
+.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:18px;margin-top:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+.card{background:#1c2530;border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650}
+.card p,.card li{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:0 0 6px}
+.card .muted{color:var(--muted);font-size:13px;margin-top:8px}
+.callout{margin-top:18px;padding:14px 16px;background:#1c2530;border-left:3px solid var(--judge);font-size:15px;line-height:1.45;color:var(--muted);border-radius:0 6px 6px 0}
 .callout b{color:var(--ink)}
-.qid{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.pill{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
-.pill.broad{border-color:var(--a);color:var(--a)}.pill.boundary,.pill.equation{border-color:var(--b);color:var(--b)}
-.pill.cross{border-color:var(--judge);color:var(--judge)}.pill.win-a{background:rgba(76,141,255,.18);color:var(--a);border-color:transparent}
-.pill.win-b{background:rgba(62,207,142,.18);color:var(--b);border-color:transparent}
-.scorebar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-.sc{background:#1c2530;border:1px solid var(--line);padding:12px;font-size:12px;color:var(--muted);line-height:1.45;border-radius:6px}
-.sc.on{color:var(--ink)}.sc.on:first-child{border-color:var(--a)}.sc.on:last-child{border-color:var(--b)}
-.papers-line{color:var(--ink)}.aid{color:var(--muted);font-size:11px}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.col{background:#1c2530;border:1px solid var(--line);padding:12px;max-height:420px;overflow:auto;border-radius:6px}
-.col.winner.a{border-color:var(--a)}.col.winner.b{border-color:var(--b)}
-.method{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;color:var(--muted)}
-.col.winner.a .method{color:var(--a)}.col.winner.b .method{color:var(--b)}
-.src-box{background:#141b24;border:1px solid var(--line);padding:8px;margin-bottom:10px;border-radius:4px}
-.src-label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
-.src-list{margin:0;padding-left:18px;font-size:11px;line-height:1.35}
-.answer{font-size:13px;line-height:1.5}.answer p{margin:0 0 8px}
-.formula{background:#141b24;border:1px solid var(--judge);padding:12px;margin:0 0 12px;border-radius:6px}
-.formula-title{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--judge);margin-bottom:8px}
-.formula-body{font-family:Consolas,monospace;font-size:14px;line-height:1.55;margin-bottom:4px}
-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.model-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:12px 0}
-.model-card{background:#1c2530;border:1px solid var(--line);padding:16px;border-radius:6px}
-.model-role{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
-.model-name{font-size:18px;font-weight:700}
-.paper-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.type-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.paper-card,.type-card{background:#1c2530;border:1px solid var(--line);padding:14px;border-radius:6px}
-.paper-short{font-weight:700;margin-bottom:4px}.paper-title{font-size:12px;color:var(--muted);line-height:1.35}
-.type-card p{margin:8px 0 0;font-size:12px;color:var(--muted);line-height:1.4}
-.models-strip{font-size:11px;color:var(--muted);margin:0 0 8px}.models-strip b{color:var(--ink)}
-.chart-wrap{margin:10px 0 14px}.chart-title{font-size:14px;font-weight:600}.chart-sub{font-size:11px;color:var(--muted);margin-bottom:6px}
-.legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;font-size:12px;color:var(--muted)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.svg-frame{margin-top:8px;overflow:hidden;border-radius:8px}
-.takeaway-list,.roadmap-list{margin:12px 0 0;padding:0;list-style:none}
-.takeaway-list li,.roadmap-list li{background:#1c2530;border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:0 0 10px;font-size:15px;line-height:1.45;color:var(--ink)}
-.takeaway-list li b,.roadmap-list li b{color:var(--a)}
-.roadmap-list li b{color:var(--b)}
-</style></head><body>
-<h1 class="doc-title"><span class="seg seg-arch">ArXiv — Core Architecture</span><span class="dot"> · </span><span class="seg seg-stats">Stats</span><span class="dot"> · </span><span class="seg seg-ex">Examples</span><span class="dot"> · </span><span class="seg seg-learn">Learnings</span><span class="dot"> · </span><span class="seg seg-road">Future roadmap</span></h1>
-<p class="doc-note">Product core: decide → retrieve → cite. Architecture, A/B scores, per-question examples, takeaways, and roadmap — one deck for PPT screenshots.</p>
+.svg-frame{margin-top:4px;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#10161e}
+.flow-row{display:flex;align-items:stretch;gap:10px;margin:14px 0 6px;flex-wrap:wrap}
+.step{flex:1;min-width:140px;background:#1c2530;border:1px solid var(--line);border-radius:8px;padding:14px}
+.step .n{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.step.a .n{color:var(--a)}
+.step.b .n{color:var(--b)}
+.step.j .n{color:var(--judge)}
+.step p{margin:0;font-size:13px;line-height:1.4;color:var(--ink)}
+.arrow{align-self:center;color:#5b6b7c;font-size:22px;font-weight:700}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.compare .card.a{border-color:rgba(76,141,255,.45)}
+.compare .card.b{border-color:rgba(62,207,142,.45)}
+.metric{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.pill{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+.pill b{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<h1 class="doc-title">
+  <span class="now">Current · Naive RAG</span><span class="dot"> · </span>
+  <span class="future">Future · Sentence retrieval</span><span class="dot"> · </span>
+  <span class="evals">Evals · LLM-as-a-judge</span>
+</h1>
+<p class="doc-note">Three slides for demos: what ships in chat today, what comes next for retrieval, and how we measure A vs B offline.</p>
 <nav class="toc">
-  <a href="#overview">1 Setup</a><a href="#legend">2 Question IDs</a>
-  <a href="#arch-hl">3 Architecture</a><a href="#arch-ask">4 Chat flow</a>
-  <a href="#arch-judge">5 Judge flow</a><a href="#arch-store">6 Stores</a>
-  <a href="#charts">7 Charts</a><a href="#D1">8 Results D1–E3</a>
-  <a href="#takeaways">9 Takeaways</a><a href="#roadmap">10 Roadmap</a>
+  <a href="#current">1 Current · Naive RAG</a>
+  <a href="#future">2 Future · Sentence retrieval</a>
+  <a href="#evals">3 Evals · LLM-as-a-judge</a>
 </nav>
 
-<section class="slide" id="overview">
-  <div class="topbar"><span>SETUP</span><span>01</span></div>
-  <h2>Models · papers · question types</h2>
-  <div class="model-grid">
-    <div class="model-card"><div class="model-role">Embedding</div><div class="model-name">nomic-embed-text</div></div>
-    <div class="model-card"><div class="model-role">Answer generation</div><div class="model-name">qwen2.5:7b</div></div>
-    <div class="model-card"><div class="model-role">LLM-as-a-judge</div><div class="model-name">llama3.1:8b</div></div>
-  </div>
-  <h3>Papers</h3>
-  <div class="paper-grid">
-    <div class="paper-card"><div class="paper-short">DPR</div><div class="paper-title">Dense Passage Retrieval for Open-Domain Question Answering</div><div class="aid">2004.04906</div></div>
-    <div class="paper-card"><div class="paper-short">RAG</div><div class="paper-title">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</div><div class="aid">2005.11401</div></div>
-  </div>
-  <h3>Question types</h3>
-  <div class="type-grid">
-    <div class="type-card"><span class="pill broad">broad D1–D2</span><p>Overview / compare. Expect <b>Naive RAG</b>. Cross-paper by design.</p></div>
-    <div class="type-card"><span class="pill boundary">boundary D3–D4</span><p>Local span near a chunk cut. Expect <b>Sentence-retrieval window</b>.</p></div>
-    <div class="type-card"><span class="pill equation">equation E1, E3</span><p>Specific loss / training formula from one paper.</p></div>
-  </div>
-  <p class="sub" style="margin-top:14px"><b>Cross-paper?</b> Yes — D1 &amp; D2. D1 retrieved both papers. D2 mostly DPR this run.</p>
-  <table><thead><tr><th>Question</th><th>Type</th><th>Scope</th><th>Focus</th><th>Naive RAG hits</th><th>Sentence-retrieval window hits</th></tr></thead><tbody><tr><td><b>D1</b><br/><span class='aid'>Broad · Cross-paper compare</span></td><td>broad</td><td>Cross-paper</td><td>DPR + RAG</td><td>RAG (Retrieval-Augmented Generation), DPR (Dense Passage Retrieval)</td><td>RAG (Retrieval-Augmented Generation), DPR (Dense Passage Retrieval)</td></tr><tr><td><b>D2</b><br/><span class='aid'>Broad · Cross-paper overview</span></td><td>broad</td><td>Cross-paper</td><td>DPR + RAG</td><td>DPR (Dense Passage Retrieval)</td><td>DPR (Dense Passage Retrieval)</td></tr><tr><td><b>D3</b><br/><span class='aid'>Boundary · DPR synonym example</span></td><td>boundary</td><td>Single</td><td>DPR</td><td>DPR (Dense Passage Retrieval)</td><td>DPR (Dense Passage Retrieval)</td></tr><tr><td><b>D4</b><br/><span class='aid'>Boundary · DPR training detail</span></td><td>boundary</td><td>Single</td><td>DPR</td><td>DPR (Dense Passage Retrieval)</td><td>DPR (Dense Passage Retrieval)</td></tr><tr><td><b>E1</b><br/><span class='aid'>Equation · DPR training loss</span></td><td>equation</td><td>Single</td><td>DPR</td><td>DPR (Dense Passage Retrieval)</td><td>DPR (Dense Passage Retrieval)</td></tr><tr><td><b>E3</b><br/><span class='aid'>Equation · RAG NLL training</span></td><td>equation</td><td>Single</td><td>RAG</td><td>RAG (Retrieval-Augmented Generation)</td><td>RAG (Retrieval-Augmented Generation)</td></tr></tbody></table>
-</section>
+<!-- ========== SLIDE 1 ========== -->
+<section class="slide" id="current">
+  <div class="topbar"><span>CURRENT ARCHITECTURE</span><span>01 / 03</span></div>
+  <div class="badge now">Ships today · chat path</div>
+  <h2>Current: Naive RAG (Method A)</h2>
+  <p class="sub">Production chat uses an agentic front door, but the retrieval engine behind the corpus tool is <b>Naive RAG</b>: section-sized chunks in Qdrant, embed the query, top‑k, then generate a grounded answer with citations.</p>
 
-<section class="slide" id="legend">
-  <div class="topbar"><span>LEGEND</span><span>02</span></div>
-  <h2>What do D1, D2, E1… mean?</h2>
-  <p class="sub"><b>D</b> = demo question · <b>E</b> = equation question. Codes are suite IDs, not paper sections.</p>
-  <table><thead><tr><th>Code</th><th>Title</th><th>Type</th><th>Scope</th><th>Papers</th><th>Plain-English ask</th></tr></thead><tbody><tr><td><b>D1</b></td><td>Broad · Cross-paper compare</td><td>broad</td><td>Cross-paper</td><td>DPR + RAG</td><td>How do DPR and RAG differ on problem, retrieval, and results?</td></tr><tr><td><b>D2</b></td><td>Broad · Cross-paper overview</td><td>broad</td><td>Cross-paper</td><td>DPR + RAG</td><td>What problems do DPR and RAG address, and how do their approaches differ?</td></tr><tr><td><b>D3</b></td><td>Boundary · DPR synonym example</td><td>boundary</td><td>Single-paper</td><td>DPR</td><td>What Lord-of-the-Rings example shows dense matching without shared tokens?</td></tr><tr><td><b>D4</b></td><td>Boundary · DPR training detail</td><td>boundary</td><td>Single-paper</td><td>DPR</td><td>How does batch size and one BM25 hard-negative affect in-batch training?</td></tr><tr><td><b>E1</b></td><td>Equation · DPR training loss</td><td>equation</td><td>Single-paper</td><td>DPR</td><td>What does the DPR training loss L(·) equal, and how does it use sim(q, p)?</td></tr><tr><td><b>E3</b></td><td>Equation · RAG NLL training</td><td>equation</td><td>Single-paper</td><td>RAG</td><td>How does RAG train by minimizing negative log-likelihood of answers?</td></tr></tbody></table>
-  <div class="callout"><b>Remember:</b> Broad → Naive RAG · Boundary → Sentence-retrieval window can win (D4 is the clearest win).</div>
-</section>
+  <div class="flow-row">
+    <div class="step a"><div class="n">1 · Chat</div><p>User asks in the UI → backend <code>POST /ask</code></p></div>
+    <div class="arrow">→</div>
+    <div class="step a"><div class="n">2 · Agent</div><p>Deep Agent decides to call <code>answer_corpus_question</code></p></div>
+    <div class="arrow">→</div>
+    <div class="step a"><div class="n">3 · Naive RAG</div><p>Embed → search <code>papers</code> → Gate 2 → generate</p></div>
+    <div class="arrow">→</div>
+    <div class="step a"><div class="n">4 · Reply</div><p>Answer + sources (arxiv id, section, score)</p></div>
+  </div>
 
-<section class="slide" id="arch-hl">
-  <div class="topbar"><span>ARCHITECTURE</span><span>03</span></div>
-  <h2>High-level · agentic RAG (built)</h2>
-  <p class="sub">Deep Agent is the center of production chat. Ingest, offline eval, and summary store support it — they are not peer “chat entrypoints.” Side paths today are candidate <b>tools</b> tomorrow.</p>
-  <div class="legend"><span><i style="background:#4c8dff"></i>Deep Agent / tool</span><span><i style="background:#d4a017"></i>Offline judge</span><span><i style="background:#9b7cf0"></i>Summary store</span></div>
   <div class="svg-frame">
-<svg viewBox="0 0 1180 620" width="1180" height="620" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="gAgent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1a2a44"/><stop offset="100%" stop-color="#121a28"/>
-    </linearGradient>
-    <marker id="arrBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#4c8dff"/>
-    </marker>
-    <marker id="arrGold" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#d4a017"/>
-    </marker>
-  </defs>
-  <rect width="1180" height="620" fill="#141b24" rx="8"/>
-  <text x="40" y="34" fill="#6b7a8c" font-size="11" letter-spacing="2" font-family="Segoe UI,sans-serif">HIGH-LEVEL · AGENTIC RAG (BUILT)</text>
+    <svg viewBox="0 0 1180 280" width="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Naive RAG flow">
+      <defs>
+        <marker id="arrA" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4c8dff"/></marker>
+      </defs>
+      <rect x="40" y="90" width="160" height="70" rx="10" fill="#1c2530" stroke="#4c8dff" stroke-width="2"/>
+      <text x="120" y="122" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">User query</text>
+      <text x="120" y="142" text-anchor="middle" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Chat UI</text>
 
-  <!-- Left: product entry -->
-  <rect x="40" y="60" width="160" height="70" rx="10" fill="#1c2530" stroke="#4c8dff" stroke-width="1.5"/>
-  <text x="120" y="90" text-anchor="middle" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Chat UI</text>
-  <text x="120" y="110" text-anchor="middle" fill="#8b9aab" font-size="11" font-family="Segoe UI,sans-serif">→ POST /ask</text>
-  <line x1="200" y1="95" x2="250" y2="95" stroke="#4c8dff" stroke-width="2" marker-end="url(#arrBlue)"/>
+      <line x1="200" y1="125" x2="250" y2="125" stroke="#4c8dff" stroke-width="2" marker-end="url(#arrA)"/>
 
-  <!-- CENTER: Deep Agent (hero) -->
-  <rect x="250" y="50" width="420" height="360" rx="14" fill="url(#gAgent)" stroke="#4c8dff" stroke-width="2"/>
-  <text x="460" y="82" text-anchor="middle" fill="#4c8dff" font-size="12" font-weight="700" letter-spacing="1.5" font-family="Segoe UI,sans-serif">DEEP AGENT  ·  LIVE TODAY</text>
-  <text x="460" y="108" text-anchor="middle" fill="#e8eef4" font-size="20" font-weight="700" font-family="Segoe UI,sans-serif">arxiv-rag-assistant</text>
-  <text x="460" y="130" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">create_deep_agent · agentic_rag/</text>
+      <rect x="250" y="70" width="220" height="110" rx="10" fill="#1c2530" stroke="#4c8dff" stroke-width="2"/>
+      <text x="360" y="105" text-anchor="middle" fill="#4c8dff" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">DEEP AGENT</text>
+      <text x="360" y="130" text-anchor="middle" fill="#e8eef4" font-size="13" font-family="Segoe UI,sans-serif">Decide → call tool</text>
+      <text x="360" y="152" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">answer_corpus_question</text>
 
-  <rect x="280" y="150" width="360" height="88" rx="10" fill="#141b24" stroke="#3a4656"/>
-  <text x="300" y="178" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">LLM decides the next step</text>
-  <text x="300" y="200" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Greeting → reply with no tool</text>
-  <text x="300" y="220" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Research Q → must call corpus tool</text>
+      <line x1="470" y1="125" x2="520" y2="125" stroke="#4c8dff" stroke-width="2" marker-end="url(#arrA)"/>
 
-  <rect x="280" y="252" width="170" height="70" rx="8" fill="#1a2a3d" stroke="#4c8dff"/>
-  <text x="365" y="282" text-anchor="middle" fill="#4c8dff" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">TOOL</text>
-  <text x="365" y="302" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">answer_corpus_question</text>
+      <rect x="520" y="40" width="360" height="170" rx="12" fill="#10161e" stroke="#4c8dff" stroke-width="2"/>
+      <text x="700" y="70" text-anchor="middle" fill="#4c8dff" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">NAIVE RAG (Method A)</text>
+      <rect x="545" y="90" width="100" height="50" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="595" y="120" text-anchor="middle" fill="#e8eef4" font-size="12" font-family="Segoe UI,sans-serif">Embed</text>
+      <rect x="660" y="90" width="100" height="50" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="710" y="112" text-anchor="middle" fill="#e8eef4" font-size="12" font-family="Segoe UI,sans-serif">Retrieve</text>
+      <text x="710" y="128" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">section chunks</text>
+      <rect x="775" y="90" width="85" height="50" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="817" y="120" text-anchor="middle" fill="#e8eef4" font-size="12" font-family="Segoe UI,sans-serif">Generate</text>
+      <text x="700" y="175" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Qdrant collection: papers · ~1200/200 char cuts</text>
 
-  <rect x="470" y="252" width="170" height="70" rx="8" fill="#1c2530" stroke="#3a4656"/>
-  <text x="555" y="282" text-anchor="middle" fill="#8b9aab" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">MEMORY / SKILLS</text>
-  <text x="555" y="302" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">AGENTS.md + skills/</text>
+      <line x1="880" y1="125" x2="930" y2="125" stroke="#4c8dff" stroke-width="2" marker-end="url(#arrA)"/>
 
-  <text x="460" y="360" text-anchor="middle" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">No valid tool result → HTTP 502 (fail loud)</text>
-  <text x="460" y="382" text-anchor="middle" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">No silent fallback to linear RAG</text>
+      <rect x="930" y="90" width="200" height="70" rx="10" fill="#1c2530" stroke="#4c8dff" stroke-width="2"/>
+      <text x="1030" y="122" text-anchor="middle" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Answer + cites</text>
+      <text x="1030" y="142" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Grounded reply</text>
+    </svg>
+  </div>
 
-  <!-- Arrow down to tool body -->
-  <line x1="460" y1="410" x2="460" y2="440" stroke="#4c8dff" stroke-width="2" marker-end="url(#arrBlue)"/>
+  <div class="grid3">
+    <div class="card">
+      <h3>Chunking</h3>
+      <p>Split papers by <b>section</b>, then fixed-size character windows (overlap). Good for broad / multi-aspect questions.</p>
+    </div>
+    <div class="card">
+      <h3>Models</h3>
+      <p>Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> via Ollama.</p>
+      <p class="muted">Gate 2 refuses if top retrieval score is too low.</p>
+    </div>
+    <div class="card">
+      <h3>Why “Naive”</h3>
+      <p>Retrieve-then-generate with one collection and one strategy — simple, stable, what chat uses today.</p>
+    </div>
+  </div>
 
-  <!-- Tool body: Naive RAG -->
-  <rect x="250" y="445" width="420" height="100" rx="12" fill="#1c2530" stroke="#4c8dff"/>
-  <text x="270" y="475" fill="#4c8dff" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">TOOL BODY · NAIVE RAG</text>
-  <text x="270" y="500" fill="#dce6f0" font-size="13" font-family="Segoe UI,sans-serif">embed → Qdrant papers → Gate 2 → qwen2.5:7b</text>
-  <text x="270" y="524" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Returns AskResult JSON to the agent as a ToolMessage</text>
-
-  <!-- Right rail -->
-  <text x="720" y="70" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">SUPPORTING PATHS</text>
-
-  <rect x="720" y="85" width="420" height="78" rx="10" fill="#1c2530" stroke="#3a4656"/>
-  <text x="740" y="112" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Dual ingest</text>
-  <text x="740" y="134" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">POST /ingest → papers + sentence_window</text>
-  <text x="740" y="152" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">Indexes only · not the agent loop</text>
-
-  <rect x="720" y="180" width="420" height="90" rx="10" fill="#1c2530" stroke="#d4a017"/>
-  <text x="740" y="208" fill="#d4a017" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Offline eval (tooling)</text>
-  <text x="740" y="230" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">compare_ask_paths.py · A vs B + judge</text>
-  <text x="740" y="250" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">Not a chat entrypoint · demo measurement</text>
-
-  <rect x="720" y="288" width="420" height="78" rx="10" fill="#1c2530" stroke="#9b7cf0"/>
-  <text x="740" y="316" fill="#9b7cf0" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Summary store · corpus</text>
-  <text x="740" y="338" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">SQLite /summary · metadata for /corpus</text>
-  <text x="740" y="356" fill="#5b6b7c" font-size="11" font-family="Segoe UI,sans-serif">Outside the agent decide→tool loop</text>
-
-  <rect x="720" y="384" width="420" height="100" rx="10" fill="#1c2530" stroke="#3a4656"/>
-  <text x="740" y="412" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Models (Ollama)</text>
-  <text x="740" y="436" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Embed nomic-embed-text · Answer qwen2.5:7b</text>
-  <text x="740" y="458" fill="#d4a017" font-size="12" font-family="Segoe UI,sans-serif">Judge llama3.1:8b (eval only)</text>
-
-  <text x="40" y="580" fill="#c5d0dc" font-size="14" font-family="Segoe UI,sans-serif">Story: the agent decides; the tool retrieves. That decision loop is what makes /ask agentic.</text>
-  <text x="40" y="604" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">Blue = live agentic chat · Gold = offline judge · Purple = summary store</text>
-</svg>
-</div>
+  <div class="callout"><b>One-liner:</b> Chat is agentic at the door; retrieval today is still Naive RAG over section chunks.</div>
 </section>
 
-<section class="slide" id="arch-ask">
-  <div class="topbar"><span>ARCHITECTURE</span><span>04</span></div>
-  <h2>Low-level · agentic ask loop</h2>
-  <p class="sub">Already live on POST /ask. The agent decides; Naive RAG runs only inside the tool.</p>
-  <div class="svg-frame">
-<svg viewBox="0 0 1180 560" width="1180" height="560" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <marker id="aB" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
-      <path d="M0,0 L5,3 L0,6 Z" fill="#4c8dff"/>
-    </marker>
-    <marker id="aLoop" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
-      <path d="M0,0 L5,3 L0,6 Z" fill="#7eb6ff"/>
-    </marker>
-  </defs>
-  <rect width="1180" height="560" fill="#141b24" rx="8"/>
-  <text x="40" y="34" fill="#6b7a8c" font-size="11" letter-spacing="2" font-family="Segoe UI,sans-serif">LOW-LEVEL · AGENTIC ASK (BUILT)</text>
-  <text x="40" y="62" fill="#e8eef4" font-size="18" font-weight="600" font-family="Segoe UI,sans-serif">POST /ask — Deep Agent tool loop</text>
+<!-- ========== SLIDE 2 ========== -->
+<section class="slide" id="future">
+  <div class="topbar"><span>FUTURE STATE</span><span>02 / 03</span></div>
+  <div class="badge future">Next · richer retrieval</div>
+  <h2>Future: Sentence-retrieval window (Method B)</h2>
+  <p class="sub">Instead of large section cuts, index <b>sentences</b> and retrieve a hit plus neighbors (± window). Better when a fixed A cut splits a local fact across two chunks. Dual ingest already builds this collection; the product future is exposing it as a tool the agent can choose.</p>
 
-  <!-- Step 1: User -->
-  <rect x="40" y="100" width="130" height="80" rx="10" fill="#1c2530" stroke="#4c8dff"/>
-  <text x="105" y="132" text-anchor="middle" fill="#4c8dff" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">1</text>
-  <text x="105" y="152" text-anchor="middle" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">User query</text>
-  <text x="105" y="170" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">UI → backend</text>
+  <div class="compare">
+    <div class="card a">
+      <h3 style="color:var(--a)">Today · Method A</h3>
+      <ul>
+        <li>Collection: <b>papers</b></li>
+        <li>Unit: section → char windows (~1200 / 200)</li>
+        <li>Strength: broad synthesis, cross-paper overview</li>
+        <li>Risk: cut mid-paragraph can drop a local example</li>
+      </ul>
+    </div>
+    <div class="card b">
+      <h3 style="color:var(--b)">Future · Method B</h3>
+      <ul>
+        <li>Collection: <b>papers_sentence_window</b></li>
+        <li>Unit: sentence ± N neighbors</li>
+        <li>Strength: boundary / training-detail facts</li>
+        <li>Path: agent tool choice or scoped ask — not a second chat app</li>
+      </ul>
+    </div>
+  </div>
 
-  <line x1="170" y1="140" x2="200" y2="140" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
+  <div class="svg-frame" style="margin-top:16px">
+    <svg viewBox="0 0 1180 220" width="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sentence window idea">
+      <text x="40" y="36" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Paper text as sentences</text>
+      <rect x="40" y="55" width="90" height="44" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="85" y="82" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">… s−2</text>
+      <rect x="140" y="55" width="90" height="44" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="185" y="82" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">s−1</text>
+      <rect x="240" y="50" width="120" height="54" rx="8" fill="#143028" stroke="#3ecf8e" stroke-width="2"/>
+      <text x="300" y="82" text-anchor="middle" fill="#3ecf8e" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">hit sentence</text>
+      <rect x="370" y="55" width="90" height="44" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="415" y="82" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">s+1</text>
+      <rect x="470" y="55" width="90" height="44" rx="6" fill="#1c2530" stroke="#2a3340"/>
+      <text x="515" y="82" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">s+2 …</text>
 
-  <!-- Step 2: Gate 1 -->
-  <rect x="200" y="100" width="130" height="80" rx="10" fill="#1c2530" stroke="#4c8dff"/>
-  <text x="265" y="132" text-anchor="middle" fill="#4c8dff" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">2</text>
-  <text x="265" y="152" text-anchor="middle" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Gate 1</text>
-  <text x="265" y="170" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">Greeting?</text>
+      <text x="620" y="70" fill="#e8eef4" font-size="15" font-weight="600" font-family="Segoe UI,sans-serif">Window = hit + neighbors</text>
+      <text x="620" y="96" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Keeps local context that a fixed char cut may split</text>
+      <text x="620" y="130" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Example win case: DPR in-batch training + BM25 hard-neg</text>
+      <text x="620" y="156" fill="#3ecf8e" font-size="13" font-family="Segoe UI,sans-serif">Same embed + generate models — different retrieval unit</text>
+    </svg>
+  </div>
 
-  <line x1="330" y1="140" x2="360" y2="140" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <!-- Step 3: Deep Agent (large) -->
-  <rect x="360" y="85" width="220" height="110" rx="12" fill="#1a2a44" stroke="#4c8dff" stroke-width="2"/>
-  <text x="470" y="118" text-anchor="middle" fill="#4c8dff" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">3 · DEEP AGENT</text>
-  <text x="470" y="142" text-anchor="middle" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Decide: call tool?</text>
-  <text x="470" y="164" text-anchor="middle" fill="#8b9aab" font-size="11" font-family="Segoe UI,sans-serif">LLM + AGENTS.md + skills</text>
-  <text x="470" y="182" text-anchor="middle" fill="#7eb6ff" font-size="11" font-family="Segoe UI,sans-serif">this is the agentic step</text>
-
-  <!-- Down into tool -->
-  <line x1="470" y1="195" x2="470" y2="230" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-  <text x="490" y="220" fill="#8b9aab" font-size="11" font-family="Segoe UI,sans-serif">yes → tool call</text>
-
-  <!-- Tool box spanning -->
-  <rect x="200" y="235" width="760" height="130" rx="12" fill="#18212c" stroke="#4c8dff"/>
-  <text x="220" y="262" fill="#4c8dff" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">4 · TOOL  answer_corpus_question  (Naive RAG inside)</text>
-
-  <rect x="220" y="280" width="120" height="64" rx="8" fill="#1c2530" stroke="#3a4656"/>
-  <text x="280" y="308" text-anchor="middle" fill="#e8eef4" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Embed</text>
-  <text x="280" y="326" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">nomic-embed</text>
-
-  <line x1="340" y1="312" x2="365" y2="312" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <rect x="365" y="280" width="120" height="64" rx="8" fill="#1c2530" stroke="#3a4656"/>
-  <text x="425" y="308" text-anchor="middle" fill="#e8eef4" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Retrieve</text>
-  <text x="425" y="326" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">Qdrant papers</text>
-
-  <line x1="485" y1="312" x2="510" y2="312" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <rect x="510" y="280" width="120" height="64" rx="8" fill="#1c2530" stroke="#3a4656"/>
-  <text x="570" y="308" text-anchor="middle" fill="#e8eef4" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Gate 2</text>
-  <text x="570" y="326" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">Score OK?</text>
-
-  <line x1="630" y1="312" x2="655" y2="312" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <rect x="655" y="280" width="140" height="64" rx="8" fill="#1c2530" stroke="#3a4656"/>
-  <text x="725" y="308" text-anchor="middle" fill="#e8eef4" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Generate</text>
-  <text x="725" y="326" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">qwen2.5:7b</text>
-
-  <line x1="795" y1="312" x2="820" y2="312" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <rect x="820" y="280" width="120" height="64" rx="8" fill="#1a2a3d" stroke="#4c8dff"/>
-  <text x="880" y="308" text-anchor="middle" fill="#e8eef4" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">ToolMessage</text>
-  <text x="880" y="326" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">AskResult JSON</text>
-
-  <!-- Loop back arrow to agent -->
-  <path d="M880 235 L880 210 L580 210 L580 195" fill="none" stroke="#7eb6ff" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#aLoop)"/>
-  <text x="720" y="205" fill="#7eb6ff" font-size="11" font-family="Segoe UI,sans-serif">5 · result returns to agent</text>
-
-  <!-- Out -->
-  <line x1="580" y1="85" x2="580" y2="55" stroke="#4c8dff" stroke-width="2"/>
-  <line x1="580" y1="55" x2="1000" y2="55" stroke="#4c8dff" stroke-width="2"/>
-  <line x1="1000" y1="55" x2="1000" y2="140" stroke="#4c8dff" stroke-width="2" marker-end="url(#aB)"/>
-
-  <rect x="980" y="140" width="160" height="80" rx="10" fill="#1c2530" stroke="#4c8dff"/>
-  <text x="1060" y="172" text-anchor="middle" fill="#4c8dff" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">6</text>
-  <text x="1060" y="192" text-anchor="middle" fill="#e8eef4" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Parse → reply</text>
-  <text x="1060" y="210" text-anchor="middle" fill="#8b9aab" font-size="10" font-family="Segoe UI,sans-serif">or 502 if skipped</text>
-
-  <!-- Bottom callouts -->
-  <rect x="40" y="400" width="360" height="90" rx="10" fill="#1c2530" stroke="#4c8dff"/>
-  <text x="60" y="430" fill="#4c8dff" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">What makes this agentic</text>
-  <text x="60" y="454" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">The model chooses to call the tool.</text>
-  <text x="60" y="474" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">RAG is a capability — not a fixed pipeline.</text>
-
-  <rect x="420" y="400" width="360" height="90" rx="10" fill="#1c2530" stroke="#d4a017"/>
-  <text x="440" y="430" fill="#d4a017" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">LLM-as-a-judge?</text>
-  <text x="440" y="454" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Not on this path.</text>
-  <text x="440" y="474" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Offline demo suite only.</text>
-
-  <rect x="800" y="400" width="340" height="90" rx="10" fill="#1c2530" stroke="#9b7cf0"/>
-  <text x="820" y="430" fill="#9b7cf0" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Summary store?</text>
-  <text x="820" y="454" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Not used on /ask.</text>
-  <text x="820" y="474" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">Every ask re-retrieves + regenerates.</text>
-
-  <text x="40" y="530" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">Code: agentic_rag/agent.py → invoke.ask_via_graph → app/main.py POST /ask</text>
-</svg>
-</div>
+  <div class="callout"><b>Talking line:</b> “Side paths today become tomorrow’s tools — sentence-window is the next retrieval tool, not a parallel product.”</div>
 </section>
 
-<section class="slide" id="arch-judge">
-  <div class="topbar"><span>ARCHITECTURE</span><span>05</span></div>
-  <h2>Low-level · demo + LLM-as-a-judge</h2>
-  <p class="sub">How PPT scores are produced.</p>
-  <div class="svg-frame">
-<svg viewBox="0 0 1180 540" width="1180" height="540" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <marker id="jB" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
-      <path d="M0,0 L5,3 L0,6 Z" fill="#4c8dff"/>
-    </marker>
-    <marker id="jG" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
-      <path d="M0,0 L5,3 L0,6 Z" fill="#3ecf8e"/>
-    </marker>
-    <marker id="jY" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
-      <path d="M0,0 L5,3 L0,6 Z" fill="#d4a017"/>
-    </marker>
-  </defs>
-  <rect width="1180" height="540" fill="#141b24" rx="8"/>
-  <text x="40" y="34" fill="#6b7a8c" font-size="11" letter-spacing="2" font-family="Segoe UI,sans-serif">LOW-LEVEL · DEMO + LLM-AS-A-JUDGE</text>
-  <text x="40" y="62" fill="#e8eef4" font-size="18" font-weight="600" font-family="Segoe UI,sans-serif">How evaluation scores are produced</text>
+<!-- ========== SLIDE 3 ========== -->
+<section class="slide" id="evals">
+  <div class="topbar"><span>EVALUATION</span><span>03 / 03</span></div>
+  <div class="badge evals">Offline tooling · not chat</div>
+  <h2>Evals: A/B + LLM-as-a-judge</h2>
+  <p class="sub">We measure Method A vs Method B with the same questions. An LLM judge scores each answer; we do <b>not</b> route live chat through this path — it is a script / demo harness.</p>
 
-  <rect x="40" y="100" width="180" height="130" rx="12" fill="#1c2530" stroke="#d4a017" stroke-width="1.5"/>
-  <text x="130" y="140" text-anchor="middle" fill="#d4a017" font-size="11" font-weight="700" font-family="Segoe UI,sans-serif">QUESTION</text>
-  <text x="130" y="168" text-anchor="middle" fill="#e8eef4" font-size="16" font-weight="600" font-family="Segoe UI,sans-serif">D1 · D4 · E1…</text>
-  <text x="130" y="196" text-anchor="middle" fill="#8b9aab" font-size="11" font-family="Segoe UI,sans-serif">demo-ab suite</text>
+  <div class="flow-row">
+    <div class="step j"><div class="n">Suite</div><p>Curated queries (broad → expect A, boundary → expect B)</p></div>
+    <div class="arrow">→</div>
+    <div class="step a"><div class="n">Run A</div><p>Naive RAG answer + sources</p></div>
+    <div class="arrow">→</div>
+    <div class="step b"><div class="n">Run B</div><p>Sentence-window answer + sources</p></div>
+    <div class="arrow">→</div>
+    <div class="step j"><div class="n">Judge</div><p>llama3.1:8b scores both</p></div>
+  </div>
 
-  <line x1="220" y1="145" x2="280" y2="125" stroke="#4c8dff" stroke-width="2" marker-end="url(#jB)"/>
-  <line x1="220" y1="185" x2="280" y2="205" stroke="#3ecf8e" stroke-width="2" marker-end="url(#jG)"/>
+  <div class="grid2">
+    <div class="card">
+      <h3>Judge scores (each 0–1)</h3>
+      <ul>
+        <li><b>Groundedness</b> — answer supported by retrieved context?</li>
+        <li><b>Context relevance</b> — was the retrieved text useful?</li>
+        <li><b>Answer relevance</b> — does it address the question?</li>
+      </ul>
+      <p class="muted"><b>Winner</b> = higher sum (max 3.0). We also look at top retrieval score separately.</p>
+    </div>
+    <div class="card">
+      <h3>How we run it</h3>
+      <p style="margin-bottom:10px"><code>scripts/compare_ask_paths.py --suite demo-ab</code></p>
+      <ul>
+        <li>Needs dual ingest first (both collections)</li>
+        <li>Optional <code>--expect-hypothesis</code> gate</li>
+        <li>Same answer model for A and B; judge is separate</li>
+      </ul>
+      <div class="metric">
+        <span class="pill"><b>Embed</b> nomic-embed-text</span>
+        <span class="pill"><b>Answer</b> qwen2.5:7b</span>
+        <span class="pill"><b>Judge</b> llama3.1:8b</span>
+      </div>
+    </div>
+  </div>
 
-  <rect x="280" y="95" width="230" height="60" rx="10" fill="#1c2530" stroke="#4c8dff" stroke-width="1.5"/>
-  <text x="395" y="120" text-anchor="middle" fill="#4c8dff" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">NAIVE RAG</text>
-  <text x="395" y="140" text-anchor="middle" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">retrieve + qwen → answer A</text>
+  <div class="grid3" style="margin-top:14px">
+    <div class="card">
+      <h3>Hypothesis</h3>
+      <p><b>Broad</b> questions → Method A should win (wider section context).</p>
+      <p class="muted" style="margin-top:8px"><b>Boundary</b> questions → Method B can win when A’s cut splits a local span.</p>
+    </div>
+    <div class="card">
+      <h3>What we learn</h3>
+      <p>Retrieval score ≠ answer quality. Measure both. Don’t hardcode “B always wins.”</p>
+    </div>
+    <div class="card">
+      <h3>Later</h3>
+      <p>Promote script → CI / admin API. Keep evals off the hot chat path.</p>
+    </div>
+  </div>
 
-  <rect x="280" y="175" width="230" height="60" rx="10" fill="#1c2530" stroke="#3ecf8e" stroke-width="1.5"/>
-  <text x="395" y="200" text-anchor="middle" fill="#3ecf8e" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">SENTENCE-WINDOW</text>
-  <text x="395" y="220" text-anchor="middle" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">retrieve + qwen → answer B</text>
-
-  <line x1="510" y1="125" x2="570" y2="155" stroke="#4c8dff" stroke-width="2" marker-end="url(#jB)"/>
-  <line x1="510" y1="205" x2="570" y2="175" stroke="#3ecf8e" stroke-width="2" marker-end="url(#jG)"/>
-
-  <rect x="570" y="110" width="280" height="110" rx="12" fill="#2a2414" stroke="#d4a017" stroke-width="1.5"/>
-  <text x="710" y="145" text-anchor="middle" fill="#d4a017" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">LLM-AS-A-JUDGE</text>
-  <text x="710" y="170" text-anchor="middle" fill="#e8eef4" font-size="15" font-weight="600" font-family="Segoe UI,sans-serif">llama3.1:8b</text>
-  <text x="710" y="195" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">scores A and B separately</text>
-  <text x="710" y="212" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">G · C · A  (each 0–1)</text>
-
-  <line x1="850" y1="165" x2="920" y2="165" stroke="#d4a017" stroke-width="2" marker-end="url(#jY)"/>
-
-  <rect x="920" y="120" width="220" height="90" rx="12" fill="#1c2530" stroke="#d4a017" stroke-width="1.5"/>
-  <text x="1030" y="155" text-anchor="middle" fill="#e8eef4" font-size="15" font-weight="600" font-family="Segoe UI,sans-serif">Winner</text>
-  <text x="1030" y="180" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">higher Σ = G+C+A</text>
-  <text x="1030" y="198" text-anchor="middle" fill="#8b9aab" font-size="12" font-family="Segoe UI,sans-serif">+ top retrieval score</text>
-
-  <rect x="40" y="290" width="540" height="200" rx="12" fill="#1c2530" stroke="#2f3b4a"/>
-  <text x="60" y="325" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Judge contract</text>
-  <text x="60" y="358" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">IN   question + contexts + answer</text>
-  <text x="60" y="386" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">OUT  groundedness · context relevance · answer relevance</text>
-  <text x="60" y="420" fill="#d4a017" font-size="13" font-family="Segoe UI,sans-serif">Σ max = 3.0 · used for PPT charts</text>
-  <text x="60" y="452" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">No store reuse — fresh answers + fresh judgments each run</text>
-
-  <rect x="600" y="290" width="540" height="200" rx="12" fill="#1c2530" stroke="#2f3b4a"/>
-  <text x="620" y="325" fill="#e8eef4" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Why this exists</text>
-  <text x="620" y="358" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Prove Naive RAG vs Sentence-retrieval window</text>
-  <text x="620" y="386" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">without hardcoding “B always wins”</text>
-  <text x="620" y="420" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Chat stays on Naive RAG for latency / simplicity</text>
-  <text x="620" y="452" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">scripts/compare_ask_paths.py --suite demo-ab</text>
-</svg>
-</div>
+  <div class="callout"><b>One-liner:</b> Evals tell us which retrieval unit wins for which question type — chat still ships Naive RAG until we promote sentence-window as a tool.</div>
 </section>
 
-<section class="slide" id="arch-store">
-  <div class="topbar"><span>ARCHITECTURE</span><span>06</span></div>
-  <h2>Low-level · stores</h2>
-  <p class="sub">/summary persists finished results in SQLite (DB read later). Chat answers and judge scores are always recomputed.</p>
-  <div class="svg-frame">
-<svg viewBox="0 0 1180 480" width="1180" height="480" xmlns="http://www.w3.org/2000/svg">
-  <rect width="1180" height="480" fill="#141b24" rx="8"/>
-  <text x="40" y="34" fill="#6b7a8c" font-size="11" letter-spacing="2" font-family="Segoe UI,sans-serif">LOW-LEVEL · STORES</text>
-  <text x="40" y="62" fill="#e8eef4" font-size="18" font-weight="600" font-family="Segoe UI,sans-serif">What is persisted — and what is always recomputed</text>
-
-  <rect x="40" y="100" width="350" height="210" rx="12" fill="#1c2530" stroke="#9b7cf0" stroke-width="1.5"/>
-  <rect x="40" y="100" width="350" height="40" rx="12" fill="#221a32"/>
-  <rect x="40" y="124" width="350" height="16" fill="#221a32"/>
-  <text x="215" y="128" text-anchor="middle" fill="#9b7cf0" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">SUMMARY STORE</text>
-  <text x="60" y="170" fill="#e8eef4" font-size="14" font-family="Segoe UI,sans-serif">POST /summary → SQLite</text>
-  <text x="60" y="200" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Found → DB read (no LLM)</text>
-  <text x="60" y="226" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Missing → LLM → save row</text>
-  <text x="60" y="268" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">Shared store · not per-user</text>
-
-  <rect x="415" y="100" width="350" height="210" rx="12" fill="#1c2530" stroke="#9b7cf0" stroke-width="1.5"/>
-  <rect x="415" y="100" width="350" height="40" rx="12" fill="#221a32"/>
-  <rect x="415" y="124" width="350" height="16" fill="#221a32"/>
-  <text x="590" y="128" text-anchor="middle" fill="#9b7cf0" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">METADATA LOOKUP</text>
-  <text x="435" y="170" fill="#e8eef4" font-size="14" font-family="Segoe UI,sans-serif">GET /corpus</text>
-  <text x="435" y="200" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">In-memory by arXiv id</text>
-  <text x="435" y="226" fill="#8b9aab" font-size="13" font-family="Segoe UI,sans-serif">Else → arXiv Atom API</text>
-  <text x="435" y="268" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">Sources page / sidebar</text>
-
-  <rect x="790" y="100" width="350" height="210" rx="12" fill="#241820" stroke="#e85d5d" stroke-width="1.5"/>
-  <rect x="790" y="100" width="350" height="40" rx="12" fill="#321818"/>
-  <rect x="790" y="124" width="350" height="16" fill="#321818"/>
-  <text x="965" y="128" text-anchor="middle" fill="#e85d5d" font-size="13" font-weight="700" font-family="Segoe UI,sans-serif">ALWAYS FRESH</text>
-  <text x="810" y="170" fill="#e8eef4" font-size="14" font-family="Segoe UI,sans-serif">POST /ask answers</text>
-  <text x="810" y="200" fill="#e8eef4" font-size="14" font-family="Segoe UI,sans-serif">A/B demo answers</text>
-  <text x="810" y="226" fill="#e8eef4" font-size="14" font-family="Segoe UI,sans-serif">LLM-as-a-judge scores</text>
-  <text x="810" y="268" fill="#5b6b7c" font-size="12" font-family="Segoe UI,sans-serif">Recomputed every run</text>
-
-  <rect x="40" y="340" width="1100" height="100" rx="12" fill="#18212c" stroke="#2f3b4a"/>
-  <text x="60" y="380" fill="#e8eef4" font-size="15" font-weight="600" font-family="Segoe UI,sans-serif">Talking line</text>
-  <text x="60" y="412" fill="#8b9aab" font-size="14" font-family="Segoe UI,sans-serif">“/summary saves finished results in SQLite and reads them back later. Chat answers and judge scores are always recomputed.”</text>
-</svg>
-</div>
-  <div class="callout"><b>Talking line:</b> “We dual-ingest into two indexes. Chat uses Naive RAG. For evaluation we run both methods and score with LLM-as-a-judge. /summary saves results in SQLite — that is a DB lookup, not a chat cache.”</div>
-</section>
-
-<section class="slide" id="charts">
-  <div class="topbar"><span>RESULTS</span><span>07</span></div>
-  <h2>Scores by question</h2>
-  <p class="sub">Blue = Naive RAG · Green = Sentence-retrieval window · Judge llama3.1:8b</p>
-  <div class="chart-wrap"><div class="chart-title">LLM-as-a-judge sum (0–3)</div><div class="chart-sub">Higher = better · llama3.1:8b</div><svg viewBox="0 0 1180 280" width="1180" height="280" xmlns="http://www.w3.org/2000/svg" style="background:#141b24;border:1px solid #2a3340;border-radius:6px;"><line x1="56" y1="232.0" x2="1156" y2="232.0" stroke="#2a3340"/><text x="48" y="236.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0</text><line x1="56" y1="183.0" x2="1156" y2="183.0" stroke="#2a3340"/><text x="48" y="187.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0.75</text><line x1="56" y1="134.0" x2="1156" y2="134.0" stroke="#2a3340"/><text x="48" y="138.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">1.5</text><line x1="56" y1="85.0" x2="1156" y2="85.0" stroke="#2a3340"/><text x="48" y="89.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">2.25</text><line x1="56" y1="36.0" x2="1156" y2="36.0" stroke="#2a3340"/><text x="48" y="40.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">3</text><rect x="78.0" y="49.1" width="58.7" height="182.9" fill="#4c8dff" rx="2"/><text x="107.3" y="45.1" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">2.8</text><rect x="142.7" y="68.7" width="58.7" height="163.3" fill="#3ecf8e" rx="2"/><text x="172.0" y="64.7" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">2.5</text><text x="139.7" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D1</text><rect x="261.3" y="114.4" width="58.7" height="117.6" fill="#4c8dff" rx="2"/><text x="290.7" y="110.4" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">1.8</text><rect x="326.0" y="147.1" width="58.7" height="84.9" fill="#3ecf8e" rx="2"/><text x="355.3" y="143.1" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">1.3</text><text x="323.0" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D2</text><rect x="444.7" y="36.0" width="58.7" height="196.0" fill="#4c8dff" rx="2"/><text x="474.0" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><rect x="509.3" y="36.0" width="58.7" height="196.0" fill="#3ecf8e" rx="2"/><text x="538.7" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><text x="506.3" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D3</text><rect x="628.0" y="62.1" width="58.7" height="169.9" fill="#4c8dff" rx="2"/><text x="657.3" y="58.1" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">2.6</text><rect x="692.7" y="49.1" width="58.7" height="182.9" fill="#3ecf8e" rx="2"/><text x="722.0" y="45.1" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">2.8</text><text x="689.7" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D4</text><rect x="811.3" y="36.0" width="58.7" height="196.0" fill="#4c8dff" rx="2"/><text x="840.7" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><rect x="876.0" y="36.0" width="58.7" height="196.0" fill="#3ecf8e" rx="2"/><text x="905.3" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><text x="873.0" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">E1</text><rect x="994.7" y="36.0" width="58.7" height="196.0" fill="#4c8dff" rx="2"/><text x="1024.0" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><rect x="1059.3" y="36.0" width="58.7" height="196.0" fill="#3ecf8e" rx="2"/><text x="1088.7" y="32.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">3</text><text x="1056.3" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">E3</text><rect x="780" y="10" width="10" height="10" fill="#4c8dff" rx="1"/><text x="796" y="19" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">Naive RAG</text><rect x="940" y="10" width="10" height="10" fill="#3ecf8e" rx="1"/><text x="956" y="19" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">Sentence-retrieval window</text></svg></div>
-  <div class="chart-wrap"><div class="chart-title">Top retrieval score</div><div class="chart-sub">Embed nomic-embed-text</div><svg viewBox="0 0 1180 280" width="1180" height="280" xmlns="http://www.w3.org/2000/svg" style="background:#141b24;border:1px solid #2a3340;border-radius:6px;"><line x1="56" y1="232.0" x2="1156" y2="232.0" stroke="#2a3340"/><text x="48" y="236.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0</text><line x1="56" y1="183.0" x2="1156" y2="183.0" stroke="#2a3340"/><text x="48" y="187.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0.25</text><line x1="56" y1="134.0" x2="1156" y2="134.0" stroke="#2a3340"/><text x="48" y="138.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0.5</text><line x1="56" y1="85.0" x2="1156" y2="85.0" stroke="#2a3340"/><text x="48" y="89.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">0.75</text><line x1="56" y1="36.0" x2="1156" y2="36.0" stroke="#2a3340"/><text x="48" y="40.0" text-anchor="end" fill="#7a8796" font-size="11" font-family="Segoe UI,sans-serif">1</text><rect x="78.0" y="77.9" width="58.7" height="154.1" fill="#4c8dff" rx="2"/><text x="107.3" y="73.9" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.786</text><rect x="142.7" y="78.3" width="58.7" height="153.7" fill="#3ecf8e" rx="2"/><text x="172.0" y="74.3" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.784</text><text x="139.7" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D1</text><rect x="261.3" y="87.7" width="58.7" height="144.3" fill="#4c8dff" rx="2"/><text x="290.7" y="83.7" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.736</text><rect x="326.0" y="79.1" width="58.7" height="152.9" fill="#3ecf8e" rx="2"/><text x="355.3" y="75.1" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.78</text><text x="323.0" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D2</text><rect x="444.7" y="76.6" width="58.7" height="155.4" fill="#4c8dff" rx="2"/><text x="474.0" y="72.6" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.793</text><rect x="509.3" y="83.0" width="58.7" height="149.0" fill="#3ecf8e" rx="2"/><text x="538.7" y="79.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.76</text><text x="506.3" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D3</text><rect x="628.0" y="68.3" width="58.7" height="163.7" fill="#4c8dff" rx="2"/><text x="657.3" y="64.3" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.835</text><rect x="692.7" y="59.5" width="58.7" height="172.5" fill="#3ecf8e" rx="2"/><text x="722.0" y="55.5" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.88</text><text x="689.7" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">D4</text><rect x="811.3" y="103.0" width="58.7" height="129.0" fill="#4c8dff" rx="2"/><text x="840.7" y="99.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.658</text><rect x="876.0" y="92.4" width="58.7" height="139.6" fill="#3ecf8e" rx="2"/><text x="905.3" y="88.4" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.712</text><text x="873.0" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">E1</text><rect x="994.7" y="66.0" width="58.7" height="166.0" fill="#4c8dff" rx="2"/><text x="1024.0" y="62.0" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.847</text><rect x="1059.3" y="62.7" width="58.7" height="169.3" fill="#3ecf8e" rx="2"/><text x="1088.7" y="58.7" text-anchor="middle" fill="#dce6f0" font-size="11" font-family="Segoe UI,sans-serif">0.864</text><text x="1056.3" y="264" text-anchor="middle" fill="#7a8796" font-size="12" font-family="Segoe UI,sans-serif">E3</text><rect x="780" y="10" width="10" height="10" fill="#4c8dff" rx="1"/><text x="796" y="19" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">Naive RAG</text><rect x="940" y="10" width="10" height="10" fill="#3ecf8e" rx="1"/><text x="956" y="19" fill="#dce6f0" font-size="12" font-family="Segoe UI,sans-serif">Sentence-retrieval window</text></svg></div>
-</section>
-
-
-<section class="slide" id="D1">
-  <div class="topbar"><span>EVAL RESULTS</span><span>D1</span></div>
-  <h2>D1: Broad · Cross-paper compare</h2>
-  <div class="qid">
-    <span class="pill broad">broad</span><span class="pill cross">cross-paper</span>
-    <span class="pill">Focus: DPR + RAG</span>
-    <span class="pill win-a">Winner: Naive RAG</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">How do DPR and RAG differ on problem, retrieval, and results?</p>
-  <p class="sub">Full prompt: Compare how DPR and RAG approach open-domain question answering across problem statement, retrieval, and reported results.</p>
-  
-  <div class="scorebar">
-    <div class="sc on"><b>Naive RAG</b><br/>score 0.786 · G/C/R 0.8/1.0/1.0 · Σ 2.8<br/><span class="papers-line">Papers: <b>RAG (Retrieval-Augmented Generation)</b> <span class='aid'>(2005.11401)</span>, <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-    <div class="sc "><b>Sentence-retrieval window</b><br/>score 0.784 · G/C/R 0.8/0.7/1.0 · Σ 2.5<br/><span class="papers-line">Papers: <b>RAG (Retrieval-Augmented Generation)</b> <span class='aid'>(2005.11401)</span>, <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col winner a"><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>RAG (Retrieval-Augmented Generation)</b> · 4.1 Open-domain Question Answering · 0.786<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.1 Open-domain Question Answering · 0.765<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 1 Introduction · 0.735<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · Appendix A Implementation Details · 0.734<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 8 Conclusion · 0.721<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>### Problem Statement</p>
-<p>Both DPR [3] and RAG [1] address the task of open-domain question answering (QA). The key difference lies in their approaches to addressing this problem:</p>
-<p><b>- **RAG** [1]: Treats questions and answers as input-output text pairs, training by directly minimizing the negative log-likelihood of answers. It aims to generate answers using a combination of retrieval and generation components.</b></p>
-<p>- **DPR** [3]: Focuses on dense passage retrieval for open-domain QA, where a context retriever selects relevant passages from large document collections based on dense vector representations.</p>
-<p>### Retrieval</p>
-<p>The retrieval strategies employed by DPR and RAG are different:</p>
-<p><b>- **DPR** [3]: Uses dense passage retrieval with dual-encoder models to select relevant documents. It leverages dense vector representations for efficient keyword matching.</b></p>
-<p>- **RAG** [1]: Initializes its retriever using DPR&#x27;s retriever, which is based on BERT-based cross-encoders and re-rankers. However, RAG demonstrates that neither a re-ranker nor an extractive reader are necessary for state-of-the-art performance.</p>
-<p>### Reported Results</p>
-<p>In terms of reported results:</p>
-<p><b>- **RAG** [1]: Sets new state-of-the-art (SOTA) performance on four open-domain QA tasks without the need for specialized pre-training techniques like &quot;salient span masking.&quot;</b></p>
-<p>- **DPR** [3, 5]: While DPR shows strong performance in retrieval, its approach to generating answers relies more on extractive readers or re-rankers.</p>
-<p>### Comparison</p>
-<p><b>- **Combination of Retrieval and Generation**: RAG combines the strengths of both closed-book (parametric only) approaches and open-book retrieval-based systems. It leverages dense passage retrieval but integrates generation capabilities to produce complete, contextually appropriate answers.</b></p>
-<p>- **Simplicity vs. Complexity**: DPR relies on dense vector representations for efficient keyword matching, whereas RAG offers a simpler framework by combining direct answer generation with effective retrieval.</p>
-<p>In summary, while both DPR and RAG tackle open-domain QA through different strategies, RAG demonstrates superior performance by integrating generation into the retrieval process, making it a more comprehensive solution.</p></div></div>
-    <div class="col "><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.3 Jeopardy Question Generation · 0.784<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 8 Conclusion · 0.772<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 4.1 Open-domain Question Answering · 0.767<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 8 Conclusion · 0.749<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 6 Discussion · 0.739<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li></ol></div><div class="answer"><p>### Problem Statement</p>
-<p>Both DPR [2] and RAG [1, 3] address open-domain question answering (QA), but they approach the problem in different ways. Specifically, DPR focuses on dense passage retrieval for QA, while RAG combines generation flexibility with retrieval-based approaches to handle knowledge-intensive tasks like Jeopardy question generation [1].</p>
-<p>### Retrieval</p>
-<p><b>- **DPR**: DPR uses a BERT-based &quot;cross-encoder&quot; to re-rank documents and an extractive reader [3]. It leverages dense passage retrieval supervision on datasets such as Natural Questions and TriviaQA. The method relies on a complex dual-encoder framework that involves both ranking and extracting relevant passages.</b></p>
-<p>- **RAG**: RAG starts by initializing its retriever using DPR&#x27;s retriever, indicating that it benefits from pre-existing dense retrieval capabilities [3]. However, unlike DPR which uses a re-ranker and extractive reader for final answers, RAG shows promising results without these components. This suggests that simpler or less resource-intensive methods might be sufficient for achieving state-of-the-art performance in open-domain QA.</p>
-<p>### Reported Results</p>
-<p><b>- **DPR**: The paper [2] reports improved retrieval performance leading to new state-of-the-art results on multiple open-domain question answering benchmarks. However, it emphasizes the critical ingredients needed for successful dense retriever training and highlights that more complex model frameworks or similarity functions may not add significant value.</b></p>
-<p>- **RAG**: RAG demonstrates strong performance in open-domain QA without relying on specialized pre-training methods like salient span masking [3]. It outperforms systems such as REALM and T5+SSM, showing that hybrid approaches combining generation with retrieval can achieve state-of-the-art results efficiently. Additionally, the RAG model’s retrieval component is validated for its effectiveness, and updates to this component can be performed without requiring retraining.</p>
-<p>### Summary</p>
-<p>In summary, DPR focuses on dense passage retrieval using a complex dual-encoder framework, while RAG integrates retrieval capabilities with parametric generation in a hybrid approach that shows competitive performance even when simpler methods are used. Both systems aim for improved open-domain QA, but they differ in their reliance on specialized components and the complexity of their underlying architectures.</p></div></div>
-  </div>
-</section>
-<section class="slide" id="D2">
-  <div class="topbar"><span>EVAL RESULTS</span><span>D2</span></div>
-  <h2>D2: Broad · Cross-paper overview</h2>
-  <div class="qid">
-    <span class="pill broad">broad</span><span class="pill cross">cross-paper</span>
-    <span class="pill">Focus: DPR + RAG</span>
-    <span class="pill win-a">Winner: Naive RAG</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">What problems do DPR and RAG address, and how do their approaches differ?</p>
-  <p class="sub">Full prompt: What problems do dense passage retrieval and retrieval-augmented generation papers address, and how do their overall approaches differ?</p>
-  
-  <div class="scorebar">
-    <div class="sc on"><b>Naive RAG</b><br/>score 0.736 · G/C/R 0.8/0.0/1.0 · Σ 1.8<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-    <div class="sc "><b>Sentence-retrieval window</b><br/>score 0.78 · G/C/R 0.5/0.0/0.8 · Σ 1.3<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col winner a"><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 5 Experiments: Passage Retrieval · 0.736<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3 Dense Passage Retriever (DPR) · 0.735<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 7 Related Work · 0.735<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 7 Related Work · 0.72<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Sample efficiency · 0.717<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>Dense passage retrieval and retrieval-augmented generation papers primarily address improving the efficiency and effectiveness of retrieving relevant passages for open-domain question answering tasks [2, 3]. Dense passage retrieval focuses on indexing a large number of text passages into a low-dimensional space where they can be efficiently retrieved based on query relevance. The overall approach in dense passage retrieval involves training models to learn dense vector representations that capture semantic similarities between questions and passages without requiring exact token matching [1, 4].</p>
-<p>In contrast, retrieval-augmented generation papers aim to leverage the efficiency of traditional sparse vector retrieval methods like BM25 while enhancing their performance by integrating them with generative models. This approach often skips passage retrieval altogether, opting instead to directly encode candidate answer phrases as vectors for retrieval [4, 5]. By doing so, these papers attempt to bridge the gap between the high precision of dense retrieval and the broader applicability and efficiency of sparse vector methods.</p>
-<p>The key differences in their approaches lie in the nature of the models used—dense passage retrievers employ discriminatively trained encoders to generate dense vectors for questions and passages [1], while retrieval-augmented generation may use a combination of BM25 scores with generative model outputs or directly encode answer phrases as vectors for retrieval, potentially bypassing traditional passage retrieval steps entirely [4, 5].</p></div></div>
-    <div class="col "><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 5 Experiments: Passage Retrieval · 0.78<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3 Dense Passage Retriever (DPR) · 0.724<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 8 Conclusion · 0.718<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 7 Related Work · 0.715<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3.1 Overview · 0.704<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>Dense passage retrieval papers address the challenge of efficiently retrieving relevant passages from large document collections to answer open-domain questions. The key approach involves mapping both text passages and input questions into a low-dimensional continuous space using dual encoders, allowing for fast nearest-neighbor search at runtime [2].</p>
-<p>In contrast, traditional sparse retrieval methods often rely on inverted indexes and keyword matching, which may not capture semantic similarities as effectively as dense representations [4]. Dense passage retrieval can outperform these methods by leveraging advanced encoder architectures and similarity functions to improve the relevance of retrieved passages [3].</p>
-<p><b>The overall approaches differ in several ways:</b></p>
-<p>- **Encoding Method**: Sparse retrievers typically use simpler encoding techniques or term frequency–inverse document frequency (TF-IDF) based methods, while dense retrievers employ neural networks like BERT-based encoders to create dense vector representations.</p>
-<p>- **Efficiency and Scalability**: Dense retrieval is designed to handle large-scale datasets more efficiently than traditional sparse methods due to its ability to scale with modern indexing techniques [3].</p>
-<p>- **Learning Objective**: Traditional approaches often focus on lexical match, whereas dense retrieval aims for semantic similarity through complex model training regimes that include negative sampling and specific learning rates [1].</p>
-<p>These differences highlight how dense passage retrieval offers a promising alternative to traditional information retrieval methods in open-domain question answering systems.</p></div></div>
-  </div>
-</section>
-<section class="slide" id="D3">
-  <div class="topbar"><span>EVAL RESULTS</span><span>D3</span></div>
-  <h2>D3: Boundary · DPR synonym example</h2>
-  <div class="qid">
-    <span class="pill boundary">boundary</span><span class="pill single">single-paper</span>
-    <span class="pill">Focus: DPR</span>
-    <span class="pill win-a">Winner: Naive RAG</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">What Lord-of-the-Rings example shows dense matching without shared tokens?</p>
-  <p class="sub">Full prompt: In the DPR introduction, what concrete question-and-context example (including the Lord of the Rings villain) do the authors use to show that dense encodings can match synonyms or paraphrases that share no tokens?</p>
-  
-  <div class="scorebar">
-    <div class="sc on"><b>Naive RAG</b><br/>score 0.793 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-    <div class="sc "><b>Sentence-retrieval window</b><br/>score 0.76 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col winner a"><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 1 Introduction · 0.793<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix C Qualitative Analysis · 0.741<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 5.3 Qualitative Analysis · 0.706<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3.1 Overview · 0.701<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 5.1 Main Results · 0.689<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>In the introduction of the paper [1], the authors provide an example to illustrate how dense encodings can match synonyms or paraphrases that share no tokens. They use the question &quot;Who is the bad guy in lord of the rings?&quot; and mention that this can be answered from the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; The authors state that a term-based system would struggle to retrieve this relevant context, whereas a dense retrieval system could better match &quot;bad guy&quot; with &quot;villain&quot; [1].</p></div></div>
-    <div class="col "><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · Appendix C Qualitative Analysis · 0.76<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 1 Introduction · 0.715<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix C Qualitative Analysis · 0.709<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3.1 Overview · 0.703<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 1 Introduction · 0.689<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>The authors use the example of the question &quot;Who is the bad guy in lord of the rings?&quot; (cited from [2], [5]) and the context &quot;Sala Baker is best known for portraying the villain Sauron in the Lord of the Rings trilogy.&quot; to illustrate that dense encodings can match synonyms or paraphrases that share no tokens. Specifically, they explain how a term-based system might struggle to retrieve this context because it does not contain the token &quot;villain,&quot; whereas a dense retrieval system would be able to better match &quot;bad guy&quot; with &quot;villain.&quot;</p></div></div>
-  </div>
-</section>
-<section class="slide" id="D4">
-  <div class="topbar"><span>EVAL RESULTS</span><span>D4</span></div>
-  <h2>D4: Boundary · DPR training detail</h2>
-  <div class="qid">
-    <span class="pill boundary">boundary</span><span class="pill single">single-paper</span>
-    <span class="pill">Focus: DPR</span>
-    <span class="pill win-b">Winner: Sentence-retrieval window</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">How does batch size and one BM25 hard-negative affect in-batch training?</p>
-  <p class="sub">Full prompt: In DPR in-batch negative training, what happens to accuracy as batch size grows, and what do the authors find when adding a single BM25 hard-negative passage that does not contain the answer?</p>
-  
-  <div class="scorebar">
-    <div class="sc "><b>Naive RAG</b><br/>score 0.835 · G/C/R 0.8/1.0/0.8 · Σ 2.6<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-    <div class="sc on"><b>Sentence-retrieval window</b><br/>score 0.88 · G/C/R 1.0/0.8/1.0 · Σ 2.8<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col "><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.835<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.83<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.823<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 5.1 Main Results · 0.751<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Positive and negative passages · 0.74<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>In DPR in-batch negative training, accuracy improves consistently as the batch size grows [1]. The authors find that adding a single BM25 hard-negative passage, which does not contain the answer string but has high BM25 scores given the question, significantly improves the result. However, adding two such BM25 negatives does not provide further improvement [1].</p>
-<p>Specifically, in Table 3 of the paper, the addition of one BM25 negative (G.+BM25 (1)) leads to substantial improvements in top-5, top-20, and top-100 retrieval accuracy compared to using only gold negatives. The results are further improved when combining both types of negatives (gold and BM25), but adding a second BM25 negative does not offer additional benefits [1].</p>
-<p><b>The key differences noted by the authors include:</b></p>
-<p>- Using similar configurations like 7 gold negative passages in their experiments, in-batch negative training significantly enhances the retrieval accuracy.</p>
-<p>- The use of BM25 negatives as an additional type of negative passage improves the results substantially when used alone or combined with gold negatives.</p>
-<p>Overall, these findings suggest that while increasing batch size is beneficial for model performance, carefully selecting and incorporating hard negatives like BM25 can provide significant enhancements in specific contexts.</p></div></div>
-    <div class="col winner b"><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 5 Experiments: Passage Retrieval · 0.88<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.837<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.828<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.812<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · In-batch negative training · 0.8<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>In DPR in-batch negative training, accuracy consistently improves as the batch size grows [5]. The authors find that adding a single BM25 hard-negative passage that does not contain the answer string improves the results substantially compared to using only gold (positive) passages or random negatives [2]. However, adding two such BM25 hard negatives does not provide additional improvement [2].</p>
-<p>Table 3 from the context shows that incorporating one BM25 negative with in-batch training increases top-100 accuracy to 84.9%, while using two BM25 negatives only achieves 84.0% for a batch size of 127+128 questions [3].</p></div></div>
-  </div>
-</section>
-<section class="slide" id="E1">
-  <div class="topbar"><span>EVAL RESULTS</span><span>E1</span></div>
-  <h2>E1: Equation · DPR training loss</h2>
-  <div class="qid">
-    <span class="pill equation">equation</span><span class="pill single">single-paper</span>
-    <span class="pill">Focus: DPR</span>
-    <span class="pill win-a">Winner: Naive RAG</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">What does the DPR training loss L(·) equal, and how does it use sim(q, p)?</p>
-  <p class="sub">Full prompt: In DPR training section 3.2, what does the loss function L(q_i, p+_i, p-_i,1, ..., p-_i,n) equal, and how is it related to sim(q, p) from Eq. (1)?</p>
-  <p class="note">Cleaned for demo clarity (same facts as live LLM answers).</p><div class="formula"><div class="formula-title">Clean formula (DPR §3.2)</div>
-        <div class="formula-body">L = −log [ e<sup>sim(q, p+)</sup> / ( e<sup>sim(q, p+)</sup> + Σ e<sup>sim(q, p−)</sup> ) ]</div>
-        <div class="formula-body">sim(q, p) = E<sub>Q</sub>(q) · E<sub>P</sub>(p) &nbsp;(Eq. 1)</div></div>
-  <div class="scorebar">
-    <div class="sc on"><b>Naive RAG</b><br/>score 0.658 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-    <div class="sc "><b>Sentence-retrieval window</b><br/>score 0.712 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>DPR (Dense Passage Retrieval)</b> <span class='aid'>(2004.04906)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col winner a"><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 3.2 Training · 0.658<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Similarity and loss · 0.646<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix B Alternative Similarity Functions &amp; Trip · 0.646<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Selection of positive passages · 0.634<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3.1 Overview · 0.617<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>Paper: Dense Passage Retrieval (DPR), arXiv 2004.04906 · Section 3.2 Training</p>
-<p><b>In plain English</b></p>
-<p>The training loss pushes the dual-encoder so the correct (positive) passage scores higher than irrelevant (negative) passages for each question.</p>
-<p><b>What the loss equals</b></p>
-<p>L = − log(  e^{sim(q, p+)}  /  ( e^{sim(q, p+)} + sum over negatives e^{sim(q, p−)} )  )</p>
-<p>That is the negative log-likelihood of picking the positive passage among the positives and negatives.</p>
-<p><b>How Eq. (1) fits in</b></p>
-<p>sim(q, p) from Eq. (1) is the similarity used inside that loss:</p>
-<p>sim(q, p) = E_Q(q) · E_P(p)</p>
-<p>(dot product of the question encoder vector and the passage encoder vector).</p>
-<p>So: Eq. (1) defines similarity; the loss L turns those similarities into a ranking objective.</p></div></div>
-    <div class="col "><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>DPR (Dense Passage Retrieval)</b> · 3.2 Training · 0.712<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · 3.1 Overview · 0.691<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix B Alternative Similarity Functions &amp; Trip · 0.666<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix C Qualitative Analysis · 0.66<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li><li><b>DPR (Dense Passage Retrieval)</b> · Appendix D Joint Training of Retriever and Reader · 0.658<br/><span class='aid'>Dense Passage Retrieval for Open-Domain Question Answering</span></li></ol></div><div class="answer"><p>Paper: Dense Passage Retrieval (DPR), arXiv 2004.04906 · Section 3.2 Training</p>
-<p><b>In plain English</b></p>
-<p>Same idea as Naive RAG’s answer: train so the positive passage is more similar to the question than the negatives.</p>
-<p><b>What the loss equals</b></p>
-<p>L(q, p+, p−₁…p−ₙ) = − log(  e^{sim(q, p+)}  /  ( e^{sim(q, p+)} + Σⱼ e^{sim(q, p−ⱼ)} )  )</p>
-<p><b>How Eq. (1) fits in</b></p>
-<p>sim(q, p) = E_Q(q)ᵀ E_P(p)  (Eq. 1 — dual-encoder dot product).</p>
-<p>The loss is NLL of selecting the positive passage using those similarity scores.</p>
-<p><b>Retrieval note</b></p>
-<p>Sentence-retrieval window hit this training-loss span more strongly (top score 0.712 vs 0.658).</p></div></div>
-  </div>
-</section>
-<section class="slide" id="E3">
-  <div class="topbar"><span>EVAL RESULTS</span><span>E3</span></div>
-  <h2>E3: Equation · RAG NLL training</h2>
-  <div class="qid">
-    <span class="pill equation">equation</span><span class="pill single">single-paper</span>
-    <span class="pill">Focus: RAG</span>
-    <span class="pill win-a">Winner: Naive RAG</span>
-  </div>
-  <p class="models-strip">Embed <b>nomic-embed-text</b> · Answer <b>qwen2.5:7b</b> · Judge <b>llama3.1:8b</b></p>
-  <h3>Question</h3>
-  <p class="question">How does RAG train by minimizing negative log-likelihood of answers?</p>
-  <p class="sub">Full prompt: How does RAG train for open-domain QA with respect to the negative log-likelihood of answers when questions and answers are treated as input-output text pairs (x, y)?</p>
-  <p class="note">Cleaned for demo clarity (same facts as live LLM answers).</p>
-  <div class="scorebar">
-    <div class="sc on"><b>Naive RAG</b><br/>score 0.847 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>RAG (Retrieval-Augmented Generation)</b> <span class='aid'>(2005.11401)</span></span></div>
-    <div class="sc "><b>Sentence-retrieval window</b><br/>score 0.864 · G/C/R 1.0/1.0/1.0 · Σ 3.0<br/><span class="papers-line">Papers: <b>RAG (Retrieval-Augmented Generation)</b> <span class='aid'>(2005.11401)</span></span></div>
-  </div>
-  <div class="cols">
-    <div class="col winner a"><div class="method">Naive RAG</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.1 Open-domain Question Answering · 0.847<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · Appendix A Implementation Details · 0.816<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 4.1 Open-domain Question Answering · 0.764<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.3 Jeopardy Question Generation · 0.757<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.2 Abstractive Question Answering · 0.739<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li></ol></div><div class="answer"><p>Paper: Retrieval-Augmented Generation (RAG), arXiv 2005.11401</p>
-<p><b>In plain English</b></p>
-<p>For open-domain QA, RAG treats each question/answer as a text pair (x, y) and trains by making the correct answer text more likely.</p>
-<p><b>Training objective</b></p>
-<p>Minimize the negative log-likelihood (NLL) of the answer y given the question x (with retrieved context in the RAG model).</p>
-<p><b>How this differs from extractive QA</b></p>
-<p>Extractive systems pull a span from a document. RAG generates the answer while using retrieval, trained with NLL on the full answer string.</p></div></div>
-    <div class="col "><div class="method">Sentence-retrieval window</div><div class="src-box"><div class="src-label">Sources</div><ol class='src-list'><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.1 Open-domain Question Answering · 0.864<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 6 Discussion · 0.805<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.3 Jeopardy Question Generation · 0.788<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.2 Abstractive Question Answering · 0.75<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li><li><b>RAG (Retrieval-Augmented Generation)</b> · 3.1 Open-domain Question Answering · 0.745<br/><span class='aid'>Retrieval-Augmented Generation for Knowledge-Intensive NLP T</span></li></ol></div><div class="answer"><p>Paper: Retrieval-Augmented Generation (RAG), arXiv 2005.11401</p>
-<p><b>In plain English</b></p>
-<p>RAG trains open-domain QA as generation over (question, answer) pairs.</p>
-<p><b>Training objective</b></p>
-<p>Minimize negative log-likelihood of answers when questions and answers are input–output pairs (x, y).</p>
-<p><b>Takeaway</b></p>
-<p>Retrieval brings in documents; the generator is trained with NLL so the right answer text is favored — not just span extraction.</p></div></div>
-  </div>
-</section>
-
-<section class="slide" id="takeaways">
-  <div class="topbar"><span>TAKEAWAYS</span><span>09</span></div>
-  <h2>What we learned building this</h2>
-  <p class="sub">Demo pointers from LESSONS.md — valuable for anyone shipping local RAG.</p>
-  <ul class="takeaway-list">
-    <li><b>Bound inputs at the boundary.</b> Embedding models have context limits — guard length where text enters, not where the API fails.</li>
-    <li><b>Idempotent ingest = free crash recovery.</b> Deterministic chunk IDs + upserts mean a failed run is fixed by re-running.</li>
-    <li><b>Structure before you chunk.</b> A bad section parser poisons every later stage (chunk → embed → retrieve).</li>
-    <li><b>Gate thresholds are per-index.</b> Method A and Method B score on different scales — one cutoff cannot serve both.</li>
-    <li><b>Reuse provider clients; don’t swallow network errors.</b> Per-request Ollama clients and blank <code>except</code> caused intermittent 500s.</li>
-    <li><b>Retrieval is query-sensitive.</b> Keep the user’s question; optionally expand + merge. Don’t let an unreliable model rewrite be the only search string.</li>
-  </ul>
-  <div class="callout"><b>One-liner:</b> “Decide to call the tool” and “what string to retrieve with” are different jobs — design both deliberately.</div>
-</section>
-
-<section class="slide" id="roadmap">
-  <div class="topbar"><span>ROADMAP</span><span>10</span></div>
-  <h2>What’s next</h2>
-  <p class="sub">From future-roadmap.md — short list for listeners.</p>
-  <ul class="roadmap-list">
-    <li><b>Token streaming (#22).</b> Live tokens in chat (agent → backend → UI) — work on a dedicated branch.</li>
-    <li><b>Session memory.</b> Pass recent thread messages into the agent so follow-ups work.</li>
-    <li><b>Richer tool belt.</b> Side paths on the architecture slides (summary store, corpus list, maybe Method B) become tools the LLM chooses when to use — same mental model as today’s corpus QA tool.</li>
-    <li><b>Eval as CI / admin.</b> Keep A/B + judge off the hot chat path; promote the script to batch/CI.</li>
-    <li><b>Durable history + auth.</b> Persist exchanges and identity when the product needs personal memory.</li>
-  </ul>
-  <div class="callout"><b>Talking line:</b> “What you see as side paths today are tomorrow’s tools — the agent grows a toolbox, not a second chat app.”</div>
-</section>
-</body></html>
+</body>
+</html>
